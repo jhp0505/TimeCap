@@ -285,6 +285,7 @@ try {
     await guest.waitForTimeout(380)
     for(const i of [1,2,3])await touch('touchMove',await center(i))
     await touch('touchEnd')
+    await guest.locator('.multi-days [data-index="3"][data-state="'+state+'"]').waitFor({timeout:2000})
     assert.equal((await savedStates()).slice(0,4),state.repeat(4))
   }
   await cdp.detach()

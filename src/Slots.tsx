@@ -140,17 +140,22 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
       },300)
       pending={x,y,index,timer}
     }
+    function paintAt(touch:Touch){
+      const slot=document.elementFromPoint(touch.clientX,touch.clientY)?.closest<HTMLElement>('.slot')
+      if(slot&&grid?.contains(slot))actions.current.apply(Number(slot.dataset.index))
+    }
     function moveTouch(e:TouchEvent){
       if(e.touches.length!==1)return cancel()
       const {clientX:x,clientY:y}=e.touches[0]
       if(pending&&Math.hypot(x-pending.x,y-pending.y)>7)cancel()
-      if(!drag.current||!e.cancelable)return
-      e.preventDefault()
-      const slot=document.elementFromPoint(x,y)?.closest<HTMLElement>('.slot')
-      if(slot&&grid?.contains(slot))actions.current.apply(Number(slot.dataset.index))
+      if(!drag.current)return
+      if(e.cancelable)e.preventDefault()
+      paintAt(e.touches[0])
     }
-    function endTouch(){
+    function endTouch(e:TouchEvent){
+      // Browsers can coalesce the final moves before the finger lifts.
       if(pending)actions.current.begin(pending.index)
+      else if(drag.current&&e.changedTouches.length)paintAt(e.changedTouches[0])
       cancel()
     }
     grid.addEventListener('touchstart',startTouch,{passive:true})
