@@ -6,6 +6,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: timecap-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -20,6 +24,10 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
       - run: npm run test:browser
       - uses: actions/upload-artifact@v4
         if: always()
@@ -28,24 +36,44 @@ jobs:
           path: snapshots/
           if-no-files-found: ignore
           retention-days: 3
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
-          path: docs
+          name: timecap-web
+          path: docs/
+          retention-days: 2
 
   deploy:
     needs: verify
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     concurrency:
       group: pages
       cancel-in-progress: false
     steps:
-      - uses: actions/deploy-pages@v4
-        id: deployment
+      - uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+      - uses: actions/download-artifact@v4
+        with:
+          name: timecap-web
+          path: ${{ runner.temp }}/web
+      - name: Publish tested assets to the Pages branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -r --ignore-unmatch -- assets src react.js react-dom.js
+          cp -R "$RUNNER_TEMP/web/." .
+          touch .nojekyll
+          git add -- .
+          if ! git diff --cached --quiet; then
+            git commit -m "deploy: TimeCap ${GITHUB_SHA}"
+            git push origin HEAD:gh-pages
+          fi
+      - name: Request Pages build for the published revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"

@@ -1,8 +1,9 @@
 import React, {useState} from 'react'
 import {clock, dateText, rank, topThree, lengthText} from './model.ts'
 import type {Candidate, Room} from './model.ts'
-import {erase, getRoom, invite, collectReplies, save} from './links.ts'
-import {Copy, go, Heading, Icon, Modal, Share} from './ui.tsx'
+import {erase, getRoom, invite, save} from './links.ts'
+import {cloud, watch, seatId, message} from './sync.ts'
+import {Copy, go, Heading, Icon, Share} from './ui.tsx'
 
 function Option({item,total}:{item:Candidate,total:number}) {
   const when=dateText(item.day)+' '+clock(item.start)+'–'+clock(item.end)
@@ -27,42 +28,37 @@ function Option({item,total}:{item:Candidate,total:number}) {
   </article>
 }
 
-export function ImportReply({hash,close,done,expectedId}:{hash?:string,close:()=>void,done:(id:string)=>void,expectedId?:string}) {
-  const [text,setText]=useState(hash?'#'+hash:'')
-  const [error,setError]=useState('')
-  const [loading,setLoading]=useState(false)
-  const [draft,setDraft]=useState<{title:string,names:string[]}>()
-  React.useEffect(()=>{
-    let current=true
-    setError('');setDraft(undefined)
-    if(!text.trim()) return
-    collectReplies(text,getRoom,expectedId).then(({result,added})=>{
-      if(current) setDraft({title:result.meeting.title,names:added})
-    }).catch(e=>{if(current)setError(e.message)})
-    return ()=>{current=false}
-  },[text,expectedId])
-  async function accept() {
-    if(!draft || loading) return
-    setLoading(true)
-    try {
-      const {result}=await collectReplies(text,getRoom,expectedId)
-      save(result)
-      done(result.meeting.id)
-    } catch(e){ setError((e as Error).message) }
-    finally {setLoading(false)}
-  }
-  return <Modal title="응답 가져오기" close={close}>
-    {!hash&&<><p>단톡방에서 복사한 응답 링크를 한꺼번에 넣어도 돼요. 같은 사람이 보낸 여러 응답 중 가장 최근 것만 반영해요.</p>
-      <textarea aria-label="응답 링크" disabled={loading} value={text} placeholder="친구가 보낸 응답 링크를 붙여넣으세요." onChange={e=>setText(e.target.value)}/></>}
-    {draft&&<p><b>{draft.title}</b> 모임에 <b>{draft.names.join(', ')}</b> 님의 응답을 반영할까요?</p>}
-    {error&&<p role="alert">{error}</p>}
-    {draft&&<button className="primary full" disabled={loading} onClick={accept}>결과에 반영하기</button>}
-  </Modal>
-}
-
 export function Results({room,example=false,refresh}:{room:Room,example?:boolean,refresh:()=>void}) {
   const {meeting:m,votes}=room
-  const [show,setShow]=useState('')
+  const [status,setStatus]=useState('연결 중…')
+  const [error,setError]=useState('')
+  const [retry,setRetry]=useState(0)
+  const [online,setOnline]=useState(navigator.onLine)
+  React.useEffect(()=>{
+    const change=()=>setOnline(navigator.onLine)
+    window.addEventListener('online',change)
+    window.addEventListener('offline',change)
+    return ()=>{window.removeEventListener('online',change);window.removeEventListener('offline',change)}
+  },[])
+  React.useEffect(()=>{
+    if(example)return
+    let active=true
+    let stop=()=>{}
+    setError('')
+    setStatus('연결 중…')
+    cloud().then(service=>{
+      if(!active)return
+      stop=watch(room,service,(next,skipped)=>{
+        const current=getRoom(m.id)
+        if(!current?.key || !active)return
+        const mine=current.mine && next.find(v=>v.id===current.mine?.id)
+        save({...current,mine,votes:next})
+        setStatus(skipped?skipped+'개 응답 확인 필요':'실시간 반영 중')
+        refresh()
+      },()=>{if(active)setError('새 응답을 불러올 수 없어요. 모임을 만든 브라우저에서 다시 시도해 주세요.')})
+    }).catch(e=>{if(active)setError(message(e))})
+    return ()=>{active=false;stop()}
+  },[m.id,example,retry])
   const [filter,setFilter]=useState(-1)
   const [limit,setLimit]=useState(8)
   const ranked=rank(m,votes)
@@ -71,8 +67,9 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
   return <>
     <Heading title={m.title} sub={(example?'예시 모임  /  ':'')+lengthText(m.duration)+'  /  '+dateText(m.dates[0])+(m.dates.length>1?' – '+dateText(m.dates[m.dates.length-1]):'')+'  /  한국 시간'}>
       {example?<button className="secondary" onClick={()=>go('new')}><Icon name="ArrowLeft"/>모임 만들기</button>:
-        <button className="secondary" onClick={()=>setShow('import')}><Icon name="ArrowDownToLine" size={17}/>응답 가져오기</button>}
+        <span className="count" role="status">{!online?'오프라인':error?'연결 안 됨':status}</span>}
     </Heading>
+    {error&&<p role="alert">{error} <button className="quiet" onClick={()=>setRetry(i=>i+1)}>다시 시도</button></p>}
     <div className="result-layout">
       <section className="panel ranking">
         <div className="row between"><h2><Icon name="Sparkles"/>추천 시간</h2><span className="count">{votes.length}명 응답</span></div>
@@ -82,7 +79,7 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
         {limit<items.length&&<button className="secondary full" onClick={()=>setLimit(limit+8)}>시간 더 보기</button>}
         {!items.length&&<div className="empty"><Icon name="CalendarRange" size={32}/>
           <h3>{votes.length?'이 조건에 맞는 시간이 없어요.':'첫 응답을 기다리고 있어요.'}</h3>
-          <p>{votes.length?'다른 조건의 후보를 확인해 보세요.':'초대 링크를 공유하고 응답을 가져오세요.'}</p></div>}
+          <p>{votes.length?'다른 조건의 후보를 확인해 보세요.':'초대 링크를 공유하면 응답이 여기에 모여요.'}</p></div>}
       </section>
       <aside>
         {!example&&<section className="panel">
@@ -94,27 +91,31 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
           <h2>응답 현황 <span className="count">{votes.length}{m.names.length?'/'+m.names.length:''}명</span></h2>
           {votes.map(v=><div key={v.id} className="attendee row between">
             <span className="row"><Icon name="CheckCircle2" size={17}/>{v.name}</span>
-            {!example&&<button aria-label={v.name+' 응답 삭제'} className="icon" onClick={()=>{
+            {!example&&<button aria-label={v.name+' 응답 삭제'} className="icon" onClick={async()=>{
               if(!confirm(v.name+' 님의 응답을 삭제할까요?'))return
-              const latest=getRoom(m.id)
-              if(!latest) return go('list')
-              save({...latest,votes:latest.votes.filter(o=>o.id!==v.id),mine:latest.mine?.id===v.id?undefined:latest.mine});refresh()
+              try {await (await cloud()).remove(m.id,await seatId(m.id,v.name))}
+              catch(e){setError(message(e))}
             }}><Icon name="X" size={16}/></button>}
           </div>)}
           {!!missing.length&&<p>미응답 · {missing.join(', ')}</p>}
           {!votes.length&&!missing.length&&<p>참여한 이름이 여기에 표시돼요.</p>}
-          {!example&&<p>별명은 참여자가 직접 선택합니다. 응답과 결과는 이 브라우저에 저장돼요.</p>}
+          {!example&&<p>별명은 참여자가 직접 선택합니다. 응답을 삭제하면 해당 이름으로 다시 참여할 수 있어요.</p>}
         </section>
       </aside>
     </div>
-    {show==='import'&&<ImportReply expectedId={m.id} close={()=>setShow('')} done={id=>{setShow('');refresh();go('room/'+id)}}/>}
   </>
 }
 
 export function Remove({room,refresh}:{room:Room,refresh:()=>void}) {
-  return <button className="icon" aria-label={room.meeting.title+' 삭제'} onClick={()=>{
-    if(confirm('이 브라우저에서 모임을 삭제할까요? '+(room.key?'이후에는 이미 보낸 초대의 응답을 열 수 없어요.':'기존 응답을 수정할 수 없어요.'))){
-      erase(room.meeting.id);refresh()
-    }
+  return <button className="icon" aria-label={room.meeting.title+' 삭제'} onClick={async()=>{
+    if(!confirm(room.key?'모임과 모든 응답을 삭제할까요? 초대 링크도 더 이상 쓸 수 없어요.':'내 응답을 삭제하고 모임에서 나갈까요?'))return
+    try {
+      const service=await cloud()
+      const id=room.meeting.id
+      if(room.key)await service.close(id)
+      else if(room.mine)await service.remove(id,await seatId(id,room.mine.name))
+      erase(id)
+      refresh()
+    } catch(e){window.alert(message(e))}
   }}><Icon name="Trash2" size={17}/></button>
 }

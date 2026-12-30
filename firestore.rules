@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function poll(id) { return get(/databases/$(db)/documents/polls/$(id)).data; }
+    function host(id) { return signed() && poll(id).owner == request.auth.uid; }
+    match /polls/{room} {
+      allow get: if signed();
+      allow list: if false;
+      allow create: if signed() && room.matches('[a-zA-Z0-9_-]{16}')
+        && request.resource.data.keys().hasOnly(['owner','info','seats','created'])
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.info is string && request.resource.data.info.size() <= 4096
+        && request.resource.data.seats is list && request.resource.data.seats.size() <= 30
+        && request.resource.data.created == request.time;
+      allow delete: if signed() && resource.data.owner == request.auth.uid;
+      match /answers/{seat} {
+        function valid() {
+          let a = request.resource.data;
+          let p = poll(room);
+          return signed() && seat.matches('[a-f0-9]{32}')
+            && (p.seats.size() == 0 || seat in p.seats)
+            && a.keys().hasOnly(['author','cipher','version'])
+            && a.author == request.auth.uid
+            && a.version is int && a.version > 0
+            && a.cipher is string && a.cipher.size() <= 2000;
+        }
+        allow get: if host(room) || (signed() && resource.data.author == request.auth.uid);
+        allow list: if host(room);
+        allow create: if valid();
+        allow update: if valid() && resource.data.author == request.auth.uid
+          && request.resource.data.version > resource.data.version;
+        allow delete: if host(room) || (signed() && resource.data.author == request.auth.uid);
+      }
+    }
+  }
+}

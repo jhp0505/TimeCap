@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {example, empty, rank, topThree, sampleWeek, fromSnutt, fromWeek, perDay} from '../src/model.ts'
-import {newRoom, merge, openReply, readInvite, seal, randomId} from '../src/links.ts'
+import {newRoom, invite, encodeMeeting, openReply, readInvite, seal, randomId} from '../src/links.ts'
 
 const poll = {title:'팀 미팅', dates:['2027-01-04'],start:36,end:40,duration:4,names:[]}
 const vote = (name, slots) => ({name,slots,id:randomId(),version:1})
@@ -40,7 +40,7 @@ test('image sampler ignores white background and detects colored cells',()=>{
   assert.equal(result.split('1').length,3)
 })
 
-test('invite and response survive a separate browser round trip',async()=>{
+test('only the host can decrypt the submitted response',async()=>{
   const room=await newRoom(poll)
   const meeting=readInvite(Buffer.from(JSON.stringify(room.meeting)).toString('base64url'))
   const v=vote('민지','1210')
@@ -50,10 +50,6 @@ test('invite and response survive a separate browser round trip',async()=>{
   await assert.rejects(openReply({meeting,votes:[]},hash))
   await assert.rejects(openReply({...room,key:(await newRoom(poll)).key},hash))
   await assert.rejects(openReply(room,hash.slice(0,-3)+'+++'))
-  const updated=merge(room,v)
-  assert.throws(()=>merge(updated,v))
-  assert.throws(()=>merge(updated,vote('민지','1111')))
-  assert.equal(merge(updated,{...v,slots:'1111',version:2}).votes.length,1)
   assert.throws(()=>readInvite('invalid'))
 })
 
@@ -65,21 +61,81 @@ test('largest supported grids stay compact and restore completely',async()=>{
   assert.deepEqual(await openReply(room,code),v)
 })
 
-test('batch replies from chat use latest versions and reject mixed meetings',async()=>{
-  const {collectReplies}=await import('../src/links.ts')
-  const host=await newRoom(poll)
-  const load=id=>id===host.meeting.id?host:null
-  const v=vote('한결','0111')
-  const reply=async v=>'https://example.test/#'+await seal(host.meeting,v)
-  const first=await reply(v)
-  const next=await reply({...v,slots:'2111',version:2})
-  const other=await reply(vote('지우','1111'))
-  const {result,added}=await collectReplies(['[한결] '+first,next,next,other].join('\n'),load)
-  assert.deepEqual(added,['한결','지우'])
-  assert.equal(result.votes[0].slots,'2111')
-  assert.equal(host.votes.length,0)
-  const foreign=await seal((await newRoom(poll)).meeting,v)
-  await assert.rejects(collectReplies(first+'\n#'+foreign,load))
-  await assert.rejects(collectReplies(other,load,'other'))
-  await assert.rejects(collectReplies(next,()=>result))
+import {lookup, watch, publish, submit, seatId} from '../src/sync.ts'
+
+function memoryDatabase() {
+  const polls = new Map()
+  const rows = new Map()
+  const listeners = new Set()
+  const notify = () => listeners.forEach(fn=>fn([...rows.values()]))
+  return {rows, notify, client(user) {
+    return {
+      create:async (m,seats)=>polls.set(m.id,{info:encodeMeeting(m),owner:user,seats}),
+      lookup:async id=>polls.get(id)?.info,
+      submit:async (id,answer)=>{
+        const {seat}=answer
+        const seats=polls.get(id).seats
+        const old=rows.get(seat)
+        if(seats.length&&!seats.includes(seat))throw Error('unknown seat')
+        if(old && (old.author!==user || old.version>=answer.version))throw Error('forbidden')
+        rows.set(seat,{...answer,author:user})
+        notify()
+      },
+      subscribe:(id,fn)=>{
+        assert.equal(polls.get(id).owner,user)
+        listeners.add(fn)
+        notify()
+        return ()=>listeners.delete(fn)
+      }
+    }
+  }}
+}
+
+test('one short invitation for two guests, live updates and reload',async()=>{
+  const db=memoryDatabase()
+  const host=db.client('host'),a=db.client('a'),b=db.client('b')
+  const room=await newRoom({...poll,names:['민지','지우']})
+  await publish(room.meeting,host)
+  globalThis.location={href:'https://jhp0505.github.io/TimeCap/'}
+  const url=invite(room.meeting)
+  assert.match(url,/^https:\/\/jhp0505.github.io\/TimeCap\/#join\/[\w-]{16}$/)
+  const id=url.split('/').at(-1)
+  const m=await lookup(id,a)
+  assert.deepEqual(m,await lookup(id,b))
+  const first=vote('민지','1111')
+  const second=vote('지우','2111')
+  let stop
+  const initial = new Promise((resolve,reject)=>{
+    stop=watch(room,host,rows=>{if(rows.length===2)resolve(rows)},reject)
+  })
+  await Promise.all([submit(m,first,a),submit(m,second,b)])
+  const rows=await initial
+  const [match]=rank(m,rows)
+  assert.equal(match.available,1)
+  assert.equal(match.cost,15)
+  assert.equal(JSON.stringify([...db.rows.values()]).includes('민지'),false)
+  await assert.rejects(submit(m,{...first,version:2},b),/forbidden/)
+  await assert.rejects(submit(m,vote('익명','1111'),b),/unknown seat/)
+  stop()
+  await submit(m,{...second,version:2,slots:'1111'},b)
+  const updated=await new Promise((resolve,reject)=>{stop=watch(room,host,resolve,reject)})
+  assert.equal(updated.length,2)
+  assert.equal(rank(m,updated)[0].available,2)
+  stop()
+})
+
+test('an unreadable response does not hide valid votes',async()=>{
+  const db=memoryDatabase()
+  const host=db.client('host')
+  const room=await newRoom(poll)
+  await publish(room.meeting,host)
+  await submit(room.meeting,vote('지우','1111'),db.client('a'))
+  db.rows.set('broken',{cipher:'broken',version:1,seat:'broken'})
+  let stop
+  const result=await new Promise((resolve,reject)=>{
+    stop=watch(room,host,(votes,count)=>resolve([votes.length,count]),reject)
+  })
+  stop()
+  assert.deepEqual(result,[1,1])
+  assert.equal(await seatId('room','가'),await seatId('room','가'.normalize('NFD')))
 })
