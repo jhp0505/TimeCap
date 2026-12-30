@@ -64,7 +64,7 @@ export function Copy({text, label='복사', className='secondary'}:{text:string,
 }
 
 export function Share({url}:{url:string}) {
-  const title = 'TimeCap 모임 초대'
+  const title = 'SnuTIme 모임 초대'
   return <div className="share">
     <p>단톡방에 이 링크 하나만 공유하세요. 친구가 제출하면 추천 결과가 자동으로 바뀌어요.</p>
     <div className="row">
