@@ -335,7 +335,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
             <button className="quiet" onClick={()=>setValue('1'.repeat(value.length))}>전체 가능</button>
             <button className="quiet" onClick={()=>setValue(empty(m))}>선택 해제</button>
           </div>
-          {weekly.includes('1')&&!mine&&value===fromWeek(m,weekly)&&<p className="applied">고정 시간표의 일정을 제외했어요.</p>}
+          {weekly.includes('1')&&!mine&&<p className="applied" style={{visibility:value===fromWeek(m,weekly)?'visible':'hidden'}}>고정 시간표의 일정을 제외했어요.</p>}
         </div>
         <div className="join-submit">
           {error&&<p role="alert">{error}</p>}

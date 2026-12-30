@@ -280,11 +280,21 @@ try {
   assert.equal(await savedStates(),initialStates,'page swipe must not edit slots')
   await guest.evaluate(()=>window.scrollTo(0,0))
   await guest.waitForTimeout(150)
+  await guest.evaluate(()=>{
+    window.touchTrace=[]
+    for(const type of ['touchstart','touchmove','touchend','touchcancel']){
+      document.addEventListener(type,e=>{
+        const t=e.changedTouches[0]
+        window.touchTrace.push([type,t.clientY,scrollY,document.elementFromPoint(t.clientX,t.clientY)?.dataset.index,e.defaultPrevented,document.querySelector('.multi-days [data-index="0"]').getBoundingClientRect().top])
+      })
+    }
+  })
   for(const state of ['1','0']){
     await touch('touchStart',await center(0))
-    await guest.waitForTimeout(380)
+    await guest.locator('.multi-days [data-index="0"][data-state="'+state+'"]').waitFor({timeout:2000})
     for(const i of [1,2,3])await touch('touchMove',await center(i))
     await touch('touchEnd')
+    console.log('touch trace',JSON.stringify(await guest.evaluate(()=>window.touchTrace)),(await savedStates()).slice(0,6))
     await guest.locator('.multi-days [data-index="3"][data-state="'+state+'"]').waitFor({timeout:2000})
     assert.equal((await savedStates()).slice(0,4),state.repeat(4))
   }
