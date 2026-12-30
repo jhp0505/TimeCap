@@ -1,0 +1,156 @@
+export const weekdays = '월화수목금토일';
+export const perDay = 96;
+export const maxDates = 14;
+export const maxPeople = 30;
+export const range = n => Array.from({
+  length: n
+}, (_, i) => i);
+export const emptyWeek = () => '0'.repeat(7 * perDay);
+export const pad = n => String(n).padStart(2, '0');
+export const clock = slot => pad(Math.floor(slot / 4)) + ':' + pad(slot % 4 * 15);
+export const lengthText = slots => [Math.floor(slots / 4) ? Math.floor(slots / 4) + '시간' : '', slots % 4 ? slots % 4 * 15 + '분' : ''].filter(Boolean).join(' ');
+export const asDate = d => new Date(d + 'T12:00:00Z');
+export const iso = d => d.toISOString().slice(0, 10);
+export const today = () => iso(new Date(Date.now() + 9 * 3600000));
+export const addDays = (d, n) => iso(new Date(+asDate(d) + n * 86400000));
+export const dayIndex = d => (asDate(d).getUTCDay() + 6) % 7;
+export function dateText(d) {
+  const date = asDate(d);
+  return date.getUTCMonth() + 1 + '/' + date.getUTCDate() + ' (' + weekdays[dayIndex(d)] + ')';
+}
+export const empty = m => '0'.repeat((m.end - m.start) * m.dates.length);
+export function fromWeek(m, week) {
+  return m.dates.map(d => {
+    const offset = dayIndex(d) * perDay;
+    return week.slice(offset + m.start, offset + m.end).replace(/[01]/g, s => s === '1' ? '0' : '1');
+  }).join('');
+}
+export function rank(m, votes) {
+  const candidates = [];
+  if (!votes.length) return candidates;
+  m.dates.forEach((day, index) => {
+    for (let start = m.start; start + m.duration <= m.end; start++) {
+      const offset = index * (m.end - m.start) + start - m.start;
+      const option = {
+        day,
+        start,
+        end: start + m.duration,
+        available: 0,
+        missed: [],
+        cost: 0,
+        changes: []
+      };
+      for (const {
+        name,
+        slots
+      } of votes) {
+        const window = slots.slice(offset, offset + m.duration);
+        if (window.includes('0')) {
+          option.missed.push(name);
+        } else if (window.includes('2')) {
+          const intervals = [];
+          let minutes = 0;
+          for (const match of window.matchAll(/2+/g)) {
+            const first = start + match.index;
+            intervals.push(clock(first) + '–' + clock(first + match[0].length));
+            minutes += match[0].length * 15;
+          }
+          option.changes.push({
+            name,
+            intervals,
+            minutes
+          });
+          option.cost += minutes;
+        } else option.available++;
+      }
+      if (option.available || option.changes.length) candidates.push(option);
+    }
+  });
+  return candidates.sort((a, b) => b.available - a.available || b.changes.length - a.changes.length || a.cost - b.cost);
+}
+export function topThree(items) {
+  // Prefer distinct time windows over minor variations of the same meeting.
+  const result = [];
+  for (const item of items) {
+    if (!result.some(o => o.day === item.day && item.start < o.end && item.end > o.start)) result.push(item);
+    if (result.length === 3) break;
+  }
+  return result;
+}
+export function fromSnutt(raw) {
+  var _data$lecture_list;
+  const data = raw;
+  const courses = Array.isArray(raw) ? raw : (_data$lecture_list = data === null || data === void 0 ? void 0 : data.lecture_list) !== null && _data$lecture_list !== void 0 ? _data$lecture_list : data === null || data === void 0 ? void 0 : data.lectureList;
+  if (!Array.isArray(courses)) throw new Error('SNUTT 시간표 JSON 형식을 확인해 주세요.');
+  const week = emptyWeek().split('');
+  for (const course of courses) {
+    var _ref, _course$class_time_js;
+    const times = (_ref = (_course$class_time_js = course === null || course === void 0 ? void 0 : course.class_time_json) !== null && _course$class_time_js !== void 0 ? _course$class_time_js : course === null || course === void 0 ? void 0 : course.classTimeJson) !== null && _ref !== void 0 ? _ref : course === null || course === void 0 ? void 0 : course.classTimes;
+    if (!Array.isArray(times)) continue;
+    for (const time of times) {
+      const {
+        day,
+        startMinute,
+        endMinute
+      } = time !== null && time !== void 0 ? time : {};
+      if (![day, startMinute, endMinute].every(Number.isInteger) || day < 0 || day > 6 || startMinute < 0 || endMinute > 1440 || startMinute >= endMinute) {
+        throw new Error('수업 요일 또는 시간을 읽지 못했어요. 파일을 확인해 주세요.');
+      }
+      week.fill('1', day * perDay + Math.floor(startMinute / 15), day * perDay + Math.ceil(endMinute / 15));
+    }
+  }
+  if (!week.includes('1')) throw new Error('시간이 지정된 수업을 찾지 못했어요.');
+  return week.join('');
+}
+export function sampleWeek(pixels, width, days, first, last) {
+  // Each 15-minute cell was scaled to 40 x 16. Ignore grid lines and small text.
+  const week = emptyWeek().split('');
+  for (let day = 0; day < days; day++) {
+    for (let slot = first * 4; slot < last * 4; slot++) {
+      let colored = 0;
+      for (let y = 2; y < 14; y++) {
+        for (let x = 4; x < 36; x++) {
+          const i = 4 * (((slot - first * 4) * 16 + y) * width + day * 40 + x);
+          const r = pixels[i],
+            g = pixels[i + 1],
+            b = pixels[i + 2];
+          if (pixels[i + 3] > 100 && Math.max(r, g, b) - Math.min(r, g, b) >= 22) colored++;
+        }
+      }
+      if (colored > 135) week[day * perDay + slot] = '1';
+    }
+  }
+  if (!week.includes('1')) throw new Error('색이 있는 수업 칸을 찾지 못했어요. 영역을 다시 맞추거나 직접 입력해 주세요.');
+  return week.join('');
+}
+export function example() {
+  const monday = addDays(today(), 7 - dayIndex(today()));
+  const meeting = {
+    title: '스터디 첫 모임',
+    start: 68,
+    end: 84,
+    duration: 4,
+    dates: [1, 2, 3].map(n => addDays(monday, n)),
+    names: ['지우', '수현', '정민', '서연', '민준'],
+    id: 'example',
+    publicKey: ''
+  };
+  const votes = meeting.names.map((name, i) => {
+    const slots = empty(meeting).split('');
+    slots.fill('1', 4, 8);
+    if (i === 4) slots[4] = '2';
+    if (i !== 2) slots.fill('1', 24, 28);
+    slots.fill('1', 32, 36);
+    if (i === 0 || i === 1) slots[35] = '2';
+    return {
+      id: String(i),
+      name,
+      slots: slots.join(''),
+      version: 1
+    };
+  });
+  return {
+    meeting,
+    votes
+  };
+}
