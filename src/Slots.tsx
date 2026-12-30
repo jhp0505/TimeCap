@@ -41,7 +41,10 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
     let previous=row.getBoundingClientRect().height
     const observer=new ResizeObserver(()=>{
       const next=row.getBoundingClientRect().height
-      if(next && previous && next!==previous)box.scrollTop=Math.round(box.scrollTop/previous)*next
+      const nine=(9*4-weekStart)*next
+      if(next && previous && next!==previous && Math.abs(box.scrollTop-nine)>1){
+        box.scrollTop=Math.round(box.scrollTop/previous)*next
+      }
       previous=next
     })
     observer.observe(row)
@@ -77,11 +80,13 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
     const time=(week&&start+j>=perDay?'다음 날 ':'')+clock((start+j)%perDay)
     return <button key={i} data-index={i} data-state={slot} aria-pressed={slot!=='0'} className={'slot'+((start+j)%4===0?' hour':(start+j)%4===2?' half':'')}
       aria-label={label+' '+time+' '+labelsForState[Number(slot)]}
-      onPointerEnter={()=>{if(!drag.current)preview(i)}}
       onFocus={e=>{if(!drag.current&&e.currentTarget.matches(':focus-visible'))preview(i)}}
       onPointerDown={e=>{if(e.button===0){e.currentTarget.setPointerCapture(e.pointerId);begin(i)}}}
       onPointerMove={e=>{
-        if(!drag.current) return
+        if(!drag.current){
+          if(e.pointerType==='mouse')preview(i)
+          return
+        }
         const target=document.elementFromPoint(e.clientX,e.clientY) as HTMLElement|null
         if(target?.dataset.index) apply(Number(target.dataset.index))
       }}

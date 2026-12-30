@@ -531,8 +531,8 @@ h2 svg {color:var(--ink);stroke-width:2.1}
 .scale-button {padding:0 10px;background:var(--muted-bg);color:var(--ink)}
 .scale-button span {font:17px/1 Arial,sans-serif}
 .scale-button[aria-pressed=true] {background:var(--tint)}
-/* 50 quarter-hours leave room for the 21:00 label under the sticky weekday header. */
-.week-editor {--frame:clamp(315px,calc(100dvh - 395px),660px);--quarter:calc((var(--frame) - 36px) / 50)}
+/* 51 quarter-hours leave room for the 21:00 label under the sticky weekday header. */
+.week-editor {--frame:clamp(315px,calc(100dvh - 395px),660px);--quarter:calc((var(--frame) - 36px) / 51)}
 .week-editor .grid-scroll {height:var(--frame);max-height:none;scrollbar-width:thin;scrollbar-color:#c9cbd0 transparent}
 .week-editor .grid-head {padding:6px 0;font-size:13px}
 .week-editor.expanded {--quarter:22px}
