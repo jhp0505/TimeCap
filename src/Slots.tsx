@@ -19,8 +19,12 @@ function useGridZoom() {
   const anchor=useRef<number|null>(null)
   function toggle(){
     const box=viewport.current
-    const height=box?.querySelector('.grid-time')?.getBoundingClientRect().height
-    if(box&&height)anchor.current=Math.round(box.scrollTop/height)
+    const row=box?.querySelector('.grid-time')?.getBoundingClientRect()
+    const head=box?.querySelector('.grid-head')?.getBoundingClientRect()
+    if(box&&row?.height&&head){
+      const offset=box.classList.contains('page-grid')?Math.max(0,head.bottom-row.top):box.scrollTop
+      anchor.current=Math.round(offset/row.height)
+    }
     setExpanded(value=>!value)
   }
   return {expanded,viewport,anchor,toggle}
@@ -60,15 +64,24 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
     const row=box.querySelector<HTMLElement>('.grid-time')
     if(!row)return
     let previous=row.getBoundingClientRect().height
+    if(!week){
+      // Retain the first visible quarter-hour when zoom changes the page height.
+      if(anchor.current){
+        const head=box.querySelector('.grid-head')!.getBoundingClientRect()
+        window.scrollBy(0,row.getBoundingClientRect().top+anchor.current*previous-head.bottom)
+      }
+      anchor.current=null
+      return
+    }
     if(anchor.current!==null){
       box.scrollTop=anchor.current*previous
       anchor.current=null
-    }else if(week)scrollWeekToNine(box)
+    }else scrollWeekToNine(box)
     // Window resizes can also change row height without toggling zoom.
 
     const observer=new ResizeObserver(()=>{
       const next=row.getBoundingClientRect().height
-      const nine=week?(9*4-weekStart)*next:0
+      const nine=(9*4-weekStart)*next
       if(next && previous && next!==previous && Math.abs(box.scrollTop-nine)>1){
         box.scrollTop=Math.round(box.scrollTop/previous)*next
       }
@@ -101,6 +114,57 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
     drag.current={start:i,slots:value.split(''),col:Math.floor(i/height),target:value[storageIndex(i)]===paint?'0':paint}
     apply(i)
   }
+  // Swipes pan the document until a stationary long press starts painting.
+  // A native, non-passive move listener can then keep the gesture on the grid.
+  const touchGrid=useRef<HTMLDivElement>(null)
+  const actions=useRef({begin,apply})
+  React.useLayoutEffect(()=>{actions.current={begin,apply}})
+  React.useEffect(()=>{
+    const grid=touchGrid.current
+    if(week||!grid)return
+    let pending:{x:number,y:number,index:number,timer:number}|null=null
+    function cancel(){
+      if(pending)window.clearTimeout(pending.timer)
+      pending=null
+      drag.current=null
+    }
+    function startTouch(e:TouchEvent){
+      cancel()
+      const slot=(e.target as HTMLElement).closest<HTMLElement>('.slot')
+      if(e.touches.length!==1||!slot)return
+      const {clientX:x,clientY:y}=e.touches[0]
+      const index=Number(slot.dataset.index)
+      const timer=window.setTimeout(()=>{
+        pending=null
+        actions.current.begin(index)
+      },300)
+      pending={x,y,index,timer}
+    }
+    function moveTouch(e:TouchEvent){
+      if(e.touches.length!==1)return cancel()
+      const {clientX:x,clientY:y}=e.touches[0]
+      if(pending&&Math.hypot(x-pending.x,y-pending.y)>7)cancel()
+      if(!drag.current||!e.cancelable)return
+      e.preventDefault()
+      const slot=document.elementFromPoint(x,y)?.closest<HTMLElement>('.slot')
+      if(slot&&grid?.contains(slot))actions.current.apply(Number(slot.dataset.index))
+    }
+    function endTouch(){
+      if(pending)actions.current.begin(pending.index)
+      cancel()
+    }
+    grid.addEventListener('touchstart',startTouch,{passive:true})
+    grid.addEventListener('touchmove',moveTouch,{passive:false})
+    grid.addEventListener('touchend',endTouch)
+    grid.addEventListener('touchcancel',cancel)
+    return ()=>{
+      cancel()
+      grid.removeEventListener('touchstart',startTouch)
+      grid.removeEventListener('touchmove',moveTouch)
+      grid.removeEventListener('touchend',endTouch)
+      grid.removeEventListener('touchcancel',cancel)
+    }
+  },[week,first])
   const labelsForState=week?['비어 있음','고정 일정']:['선택 안 됨','가능','조정 가능']
   function slotButton(label:string,k:number,j:number) {
     const i=(first+k)*height+j
@@ -109,8 +173,10 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
     return <button key={i} data-index={i} data-state={slot} aria-pressed={slot!=='0'} className={'slot'+((start+j)%4===0?' hour':(start+j)%4===2?' half':'')}
       aria-label={label+' '+time+' '+labelsForState[Number(slot)]}
       onFocus={e=>{if(!drag.current&&e.currentTarget.matches(':focus-visible'))preview(i)}}
-      onPointerDown={e=>{if(e.button===0){e.currentTarget.setPointerCapture(e.pointerId);begin(i)}}}
+      onPointerDown={e=>{if(e.button===0&&(week||e.pointerType!=='touch')){e.currentTarget.setPointerCapture(e.pointerId);begin(i)}}}
+      onContextMenu={e=>{if(!week)e.preventDefault()}}
       onPointerMove={e=>{
+        if(!week&&e.pointerType==='touch')return
         if(!drag.current){
           if(e.pointerType==='mouse')preview(i)
           return
@@ -118,7 +184,7 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
         const target=document.elementFromPoint(e.clientX,e.clientY) as HTMLElement|null
         if(target?.dataset.index) apply(Number(target.dataset.index))
       }}
-      onLostPointerCapture={()=>{drag.current=null}}
+      onLostPointerCapture={e=>{if(week||e.pointerType!=='touch')drag.current=null}}
       onClick={e=>{if(!e.detail){begin(i);drag.current=null}}}
     >{single?time:null}</button>
   }
@@ -126,22 +192,27 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
     const rows=Math.ceil(end/4)-Math.floor(start/4)
     return <div className="single-day">
       <div className="row between week-hint"><b>후보 {clock(start)}–{clock(end)}</b><span ref={readout}/></div>
-      <div className="slot-grid single-hours" style={{'--rows':rows} as React.CSSProperties}>
+      <div ref={touchGrid} className="slot-grid single-hours" style={{'--rows':rows} as React.CSSProperties}>
         {range(start%4).map(n=><i key={'gap'+n}/>)}
         {range(height).map(j=>slotButton(labels[0],0,j))}
       </div>
     </div>
   }
-  return <>
-    {week&&<div className="week-hint"><span ref={readout}>07:00–다음 날 02:00</span><span>15분 단위로 선택</span></div>}
-    {!week&&<div className="week-hint"><span ref={readout}>{clock(start)}–{clock(end)}</span><span>15분 단위</span></div>}
-    {labels.length>count&&<div className="row between pager">
+  const pager=labels.length>count&&<div className="row between pager">
       <button className="icon" disabled={!first} onClick={()=>setPage(first/count-1)} aria-label="앞 날짜"><Icon name="ChevronLeft"/></button>
       {first+1}–{first+visible.length} / {labels.length}
       <button className="icon" disabled={first+count>=labels.length} onClick={()=>setPage(first/count+1)} aria-label="뒤 날짜"><Icon name="ChevronRight"/></button>
-    </div>}
-    <div className="grid-scroll" key={first} ref={scroller} style={week?undefined:{'--steps':height} as React.CSSProperties}>
-      <div className={'slot-grid'+(week?' weekly':' multi-days')} style={{gridTemplateColumns:'58px repeat('+visible.length+', minmax(0,1fr))'}}>
+    </div>
+  return <>
+    {week?<><div className="week-hint"><span ref={readout}>07:00–다음 날 02:00</span><span>15분 단위로 선택</span></div>{pager}</>:
+      <>
+        <div className="join-bar row between">
+          <h2>시간 선택</h2>{pager}<ZoomButton zoom={zoom}/>
+        </div>
+        <div className="week-hint"><span ref={readout}>{clock(start)}–{clock(end)}</span><span className="gesture-hint">15분 단위<span> · 길게 눌러 드래그</span></span></div>
+      </>}
+    <div className={week?'grid-scroll':'page-grid'} key={first} ref={scroller} style={week?undefined:{'--steps':height} as React.CSSProperties}>
+      <div ref={touchGrid} className={'slot-grid'+(week?' weekly':' multi-days')} style={{gridTemplateColumns:'58px repeat('+visible.length+', minmax(0,1fr))'}}>
         <div className="grid-head">시간</div>
         {visible.map(d=><div key={d} className="grid-head">{d}</div>)}
         {range(height).map(j=><React.Fragment key={j}>
@@ -244,35 +315,36 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
   const flexible=lengthText(value.split('2').length-1)
   return <>
     <section className={'join-layout'+(oneDay?' one-day':'')+(expanded?' expanded':'')}>
-      <div className="join-info">
-        <Heading title={m.title} sub={(m.duration?lengthText(m.duration)+' 모임 · ':'')+(oneDay?dateText(m.dates[0]):'후보 날짜 '+m.dates.length+'일')+' · 한국 시간'}/>
-        {m.names.length?<div className="name-choices row wrap">{m.names.map(n=><button key={n} aria-pressed={name===n}
-          disabled={!!mine&&mine.name!==n} onClick={()=>setName(n)}>{n}</button>)}</div>:
-          <label className="name">참여 이름<input readOnly={!!mine} placeholder="이름 또는 닉네임" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></label>}
-        <div className="row modes">{['가능','조정 가능'].map((label,i)=>{
-          const state=String(i+1)
-          return <button key={state} data-mode={state} aria-label={label} aria-pressed={paint===state} onClick={()=>setPaint(state)}><i aria-hidden="true"/>{label}</button>
-        })}</div>
-        <div className="row wrap shortcuts">
-          {weekly.includes('1')&&<button className="quiet" onClick={()=>setValue(fromWeek(m,weekly))}>고정 시간표 적용</button>}
-          <button className="quiet" onClick={()=>setValue('1'.repeat(value.length))}>전체 가능</button>
-          <button className="quiet" onClick={()=>setValue(empty(m))}>선택 해제</button>
+      <div className="join-side">
+        <div className="join-info">
+          <Heading title={m.title} sub={(m.duration?lengthText(m.duration)+' 모임 · ':'')+(oneDay?dateText(m.dates[0]):'후보 날짜 '+m.dates.length+'일')+' · 한국 시간'}/>
+          {m.names.length?<div className="name-choices row wrap">{m.names.map(n=><button key={n} aria-pressed={name===n}
+            disabled={!!mine&&mine.name!==n} onClick={()=>setName(n)}>{n}</button>)}</div>:
+            <label className="name">참여 이름<input readOnly={!!mine} placeholder="이름 또는 닉네임" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></label>}
+          <div className="row modes">{['가능','조정 가능'].map((label,i)=>{
+            const state=String(i+1)
+            return <button key={state} data-mode={state} aria-label={label} aria-pressed={paint===state} onClick={()=>setPaint(state)}><i aria-hidden="true"/>{label}</button>
+          })}</div>
+          <div className="row wrap shortcuts">
+            {weekly.includes('1')&&<button className="quiet" onClick={()=>setValue(fromWeek(m,weekly))}>고정 시간표 적용</button>}
+            <button className="quiet" onClick={()=>setValue('1'.repeat(value.length))}>전체 가능</button>
+            <button className="quiet" onClick={()=>setValue(empty(m))}>선택 해제</button>
+          </div>
+          {weekly.includes('1')&&!mine&&value===fromWeek(m,weekly)&&<p className="applied">고정 시간표의 일정을 제외했어요.</p>}
         </div>
-        {weekly.includes('1')&&!mine&&value===fromWeek(m,weekly)&&<p className="applied">고정 시간표의 일정을 제외했어요.</p>}
+        <div className="join-submit">
+          {error&&<p role="alert">{error}</p>}
+          <div className="totals"><b>가능 {available}</b>{flexible&&<span>조정 가능 {flexible}</span>}</div>
+          <button className="primary" disabled={busy} onClick={submit}><Icon name="Send" size={17}/>{busy?'저장 중…':mine?'응답 수정하기':'응답 제출'}</button>
+          <p>주최자에게만 공개돼요.</p>
+        </div>
       </div>
       <div className="join-times">
-        <div className="row between">
+        {oneDay&&<div className="join-bar row between">
           <h2>시간 선택</h2>
-          {oneDay?<p>15분 단위 · 드래그로 선택</p>:
-            <ZoomButton zoom={zoom}/>}
-        </div>
+          <p className="gesture-hint">15분 단위<span> · 길게 눌러 드래그</span></p>
+        </div>}
         <Grid zoom={zoom} labels={m.dates.map(dateText)} start={m.start} end={m.end} value={value} onChange={setValue} paint={paint}/>
-      </div>
-      <div className="join-submit">
-        {error&&<p role="alert">{error}</p>}
-        <div className="totals"><b>가능 {available}</b>{flexible&&<span>조정 가능 {flexible}</span>}</div>
-        <button className="primary" disabled={busy} onClick={submit}><Icon name="Send" size={17}/>{busy?'저장 중…':mine?'응답 수정하기':'응답 제출'}</button>
-        <p>주최자에게만 공개돼요.</p>
       </div>
     </section>
     {confirm&&<Modal title="가능한 시간이 없나요?" close={()=>setConfirm(false)}>
