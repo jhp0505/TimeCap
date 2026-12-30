@@ -202,6 +202,7 @@ try {
   await host.mouse.move(...await point(8),{steps:12})
   await host.mouse.up()
   assert.equal(await host.locator('.single-hours [data-state="1"]').count(),7)
+  assert.equal(await host.locator('.single-day .week-hint span').textContent(),'09:30–11:15')
   await host.screenshot({path:'snapshots/one-day.png',fullPage:true})
   await checkHeight(host,'single day')
   await checkWidth(host)

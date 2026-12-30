@@ -51,11 +51,13 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
     return ()=>observer.disconnect()
   },[first,week])
   const height=end-start
+  const single=!week&&labels.length===1
   function preview(a:number,b=a) {
     const el=readout.current
     if(!el)return
     const from=start+Math.min(a,b)%height,to=start+Math.max(a,b)%height+1
-    el.textContent=labels[Math.floor(a/height)]+(week?'요일 ':' ')+(from>=perDay?'다음 날 ':'')+clock(from%perDay)+'–'+clock(week?to%perDay:to)
+    const day=single?'':labels[Math.floor(a/height)]+(week?'요일 ':' ')
+    el.textContent=day+(from>=perDay?'다음 날 ':'')+clock(from%perDay)+'–'+clock(week?to%perDay:to)
   }
   const storageIndex=(i:number)=>week?calendarSlot(i):i
   function apply(i:number) {
@@ -73,7 +75,6 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
     apply(i)
   }
   const labelsForState=week?['비어 있음','고정 일정']:['어려움','가능','조정 가능']
-  const single=!week&&labels.length===1
   function slotButton(label:string,k:number,j:number) {
     const i=(first+k)*height+j
     const slot=value[storageIndex(i)]
@@ -97,7 +98,7 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
   if(single){
     const rows=Math.ceil(end/4)-Math.floor(start/4)
     return <div className="single-day">
-      <div className="row between week-hint"><b>{labels[0]}</b><span ref={readout}>{clock(start)}–{clock(end)}</span></div>
+      <div className="row between week-hint"><b>후보 {clock(start)}–{clock(end)}</b><span ref={readout}/></div>
       <div className="slot-grid single-hours" style={{'--rows':rows} as React.CSSProperties}>
         {range(start%4).map(n=><i key={'gap'+n}/>)}
         {range(height).map(j=>slotButton(labels[0],0,j))}
