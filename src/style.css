@@ -2,7 +2,7 @@
 
 :root {
   color-scheme:light;
-  --snu:#0f0f70;
+  --indigo:#0f0f70;
   --navy:#142e59;
   --cherry:#e62248;
   --berry:#ba163b;
@@ -11,7 +11,7 @@
   --line:#d9e4f2;
   --muted-bg:#f2f7ff;
   --paper:#f1f7ff;
-  --accent:var(--snu);
+  --accent:var(--indigo);
   --tint:#e5f0ff;
   --selected:#c3ddff;
   --selected-hover:#a6cafa;
@@ -47,10 +47,8 @@ header {background:white}
 .nav-inner, main {width:min(1110px,calc(100% - 88px));margin:auto}
 .nav-inner {display:flex;align-items:center;height:78px;gap:72px}
 .brand {display:flex;align-items:center;justify-self:start}
-.wordmark {display:block;width:157px;aspect-ratio:872/176;overflow:hidden;position:relative}
-/* Keep the complete supplied image for sharing and frame its lettering in the header. */
-.wordmark img {position:absolute;left:50%;top:50%;width:154.12844%;height:auto;transform:translate(-50%,-50%);display:block}
-@media(max-width:820px){.wordmark {width:131px}}
+.brand img {display:block;width:140px;height:auto}
+@media(max-width:820px){.brand img {width:122px}}
 nav {display:flex;height:100%;gap:35px}
 nav a {height:100%;color:var(--muted);font-size:15px;font-weight:600;display:flex;align-items:center;position:relative;padding:0 3px}
 nav a[aria-current],nav a:hover {color:var(--accent)}
@@ -293,7 +291,7 @@ body:has(dialog[open]) {overflow:hidden}
 .days>span,.days>button {border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .days>span {background:var(--muted-bg);padding:8px 0;color:var(--navy);font-weight:650}
 .days>span:first-child {color:var(--berry)}
-.days>span:nth-child(7) {color:var(--snu)}
+.days>span:nth-child(7) {color:var(--indigo)}
 .days>button {min-height:46px;height:100%;padding:0;display:grid;place-items:stretch;font-weight:500}
 .days button span {position:absolute;inset:0;width:100%;height:100%}
 
@@ -356,7 +354,7 @@ dialog {border:1px solid var(--ink)}
 .nav-inner {height:76px;display:grid;grid-template-columns:1fr auto 1fr;gap:14px}
 nav {gap:25px;align-items:center}
 nav a {height:42px;font-weight:600;letter-spacing:-.04em;white-space:nowrap}
-nav a[aria-current] {color:var(--snu);font-weight:800}
+nav a[aria-current] {color:var(--indigo);font-weight:800}
 nav a[aria-current]::before {position:absolute;left:-9px;width:8px;height:8px;background:var(--cherry);content:"";border-radius:50%}
 .nav-arrow {width:32px;height:36px;color:var(--muted)}
 .nav-arrow:hover {background:var(--paper);color:var(--accent)}
@@ -370,7 +368,7 @@ h1 {font-size:36px;letter-spacing:-.055em;font-weight:800;color:var(--navy)}
 .create-layout>.calendar {padding:23px 0 14px}
 .create-layout>.options {background:var(--paper);padding:24px 30px;gap:21px}
 h2 {color:var(--navy);font-weight:750}
-h2 svg {color:var(--snu);stroke-width:2.1}
+h2 svg {color:var(--indigo);stroke-width:2.1}
 .month {margin:18px 0 10px}
 .days>button {min-height:42px}
 .days button[aria-pressed=true] span,.days button[aria-pressed=true]:hover span {background:var(--selected);color:var(--navy);font-weight:700}
@@ -479,7 +477,7 @@ h2 svg {color:var(--snu);stroke-width:2.1}
   nav {grid-row:2;grid-column:1/-1;width:100%;justify-content:space-between;gap:0}
   nav a {flex:0 1 auto;padding:4px;font-size:14px}
   .nav-arrow {width:27px}
-  main {padding:26px 0 35px}
+  main {padding:21px 0 35px}
   h1 {font-size:27px}
   .heading {gap:7px;margin-bottom:15px}
   .heading p {font-size:14px}
@@ -518,12 +516,13 @@ h2 svg {color:var(--snu);stroke-width:2.1}
   .history .entry-title b {text-overflow:ellipsis;white-space:nowrap;max-width:50%;overflow:hidden}
 }
 
-/* Distribute spare vertical space around the page, leaving the header in place. */
+/* Keep the header fixed in the layout and put a quarter of spare space above the workspace. */
 @media(min-width:821px){
   #root {display:flex;flex-direction:column;min-height:100dvh}
   header {order:-1}
   #root::before,#root::after {content:"";flex:1 0 0}
-  #root::before {max-height:clamp(72px,12dvh,150px)}
+  #root::before {max-height:clamp(22px,calc(10dvh - 40px),74px)}
+  #root::after {flex-grow:3}
   main {flex:none;margin-block:0}
   main[data-view=week] {width:min(940px,calc(100% - 76px))}
 }

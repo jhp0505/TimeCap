@@ -38,14 +38,14 @@ async function run() {
     console.log('새 전용 프로젝트 '+id+'와 서울 리전의 기본 Firestore를 준비합니다. 결제 계정은 연결하지 않습니다.')
     if(await ask('새로 만들려면 y를 입력하세요 [y/N] ')!=='y')return
     save()
-    cli(['projects:create',id,'--display-name','SnuTIme'])
+    cli(['projects:create',id,'--display-name','TimeCap'])
     state.created=true
     save()
   }
   const project=(args,json=false)=>cli([...args,'--project',id],json)
   if(!state.web){
     const apps=project(['apps:list','WEB'],true)
-    if(!apps.length)project(['apps:create','WEB','SnuTIme','--non-interactive'])
+    if(!apps.length)project(['apps:create','WEB','TimeCap','--non-interactive'])
     state.web=true
     save()
   }

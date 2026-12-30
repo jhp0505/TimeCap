@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {example, empty, rank, topThree, sampleWeek, fromSnutt, fromWeek, perDay} from '../src/model.ts'
+import {example, empty, rank, topThree, sampleWeek, fromWeeklyJson, fromWeek, perDay} from '../src/model.ts'
 import {newRoom, invite, encodeMeeting, openReply, readInvite, seal, randomId} from '../src/links.ts'
 
 const poll = {title:'팀 미팅', dates:['2027-01-04'],start:36,end:40,duration:4,names:[]}
@@ -24,11 +24,11 @@ test('rank counts first, then negotiable attendees, then minutes',()=>{
   assert.equal(alternatives[0].start,40)
 })
 
-test('SNUTT minutes are rounded outwards and applied on matching weekdays only',()=>{
-  const schedule=fromSnutt({lecture_list:[{course_title:'private',class_time_json:[{day:0,startMinute:550,endMinute:586}]}]})
+test('Imported timetable minutes are rounded outwards and applied on matching weekdays only',()=>{
+  const schedule=fromWeeklyJson({lecture_list:[{course_title:'private',class_time_json:[{day:0,startMinute:550,endMinute:586}]}]})
   assert.equal(fromWeek({...poll,dates:['2027-01-04','2027-01-05']},schedule),'00001111')
-  assert.throws(()=>fromSnutt({lecture_list:[]}))
-  assert.throws(()=>fromSnutt([{class_time_json:[{day:10,startMinute:90,endMinute:10}]}]))
+  assert.throws(()=>fromWeeklyJson({lecture_list:[]}))
+  assert.throws(()=>fromWeeklyJson([{class_time_json:[{day:10,startMinute:90,endMinute:10}]}]))
 })
 
 test('image sampler ignores white background and detects colored cells',()=>{

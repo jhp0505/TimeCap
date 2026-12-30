@@ -37,7 +37,7 @@ async function run(dir) {
   const gcloud=(...args)=>exec('gcloud',[...args,project,'--quiet'])
   const keys=(...args)=>JSON.parse(gcloud('services','api-keys',...args,'--format=json'))
   const fb=(...args)=>exec('npx',['-y','firebase-tools@latest',...args,project,'--non-interactive'])
-  console.log('대상 프로젝트',projectId,'· SnuTIme 전용 웹 키와 별도 설정 사이트를 준비합니다.')
+  console.log('대상 프로젝트',projectId,'· TimeCap 전용 웹 키와 별도 설정 사이트를 준비합니다.')
   const config=verifyConfig(JSON.parse(fb('apps:sdkconfig','WEB',appId,'--json')).result)
   gcloud('services','enable','apikeys.googleapis.com')
   const candidates=keys('list').filter(k=>k.name.startsWith('projects/'+appId.split(':')[1]+'/locations/global/keys/'))
@@ -48,7 +48,7 @@ async function run(dir) {
     gcloud('services','api-keys','update',key.name,'--allowed-referrers='+referrer,...services.map(s=>'--api-target=service='+s))
   }
   if(!restricted(keys('describe',key.name)))throw Error('사용 제한 검증 실패. 설정을 배포하지 않았어요.')
-  console.log('SnuTIme 웹 키 제한 확인 완료')
+  console.log('TimeCap 웹 키 제한 확인 완료')
   // Create an isolated site. Do not replace an existing site owned by another app.
   const sites=JSON.parse(fb('hosting:sites:list','--json')).result
   if(!(sites.sites??sites).some(s=>s.name?.endsWith('/sites/'+site)||s.siteId===site)){
@@ -71,7 +71,7 @@ async function run(dir) {
     const r=await fetch(target,{headers:{Origin:origin}})
     if(r.ok&&r.headers.get('access-control-allow-origin')===origin&&
       verifyConfig(await r.json()).apiKey===config.apiKey){
-      console.log('SnuTIme 연결 완료 · 설정값을 공유하지 마세요.');return
+      console.log('TimeCap 연결 완료 · 설정값을 공유하지 마세요.');return
     }
     await new Promise(resolve=>setTimeout(resolve,3000))
   }
