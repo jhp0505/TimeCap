@@ -1,6 +1,7 @@
 const React=window.React; const { useState }=React;
 import { asDate, range, iso, today, addDays, dayIndex, dateText, maxDates, lengthText, maxPeople } from './model.js';
-import { newRoom, save } from './links.js';
+import { cloud, publish, message } from './sync.js';
+import { newRoom, save, erase } from './links.js';
 import { Icon, Heading, go, TimeSelect } from './ui.js';
 const _jsx=(tag,props,key)=>React.createElement(tag,key===undefined?props:{...props,key}), _jsxs=_jsx, _Fragment=React.Fragment;
 function Calendar({
@@ -139,11 +140,18 @@ export default function Create() {
         end,
         names
       });
+      const service = await cloud();
       save(room);
+      try {
+        await publish(room.meeting, service);
+      } catch (e) {
+        erase(room.meeting.id);
+        throw e;
+      }
       go('room/' + room.meeting.id);
-    } catch {
+    } catch (e) {
       setBusy(false);
-      setError('HTTPS 연결과 브라우저의 저장 공간을 확인해 주세요.');
+      setError(message(e));
     }
   }
   return _jsxs(_Fragment, {

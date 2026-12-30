@@ -1,10 +1,11 @@
 const React=window.React; const { useState, useEffect }=React;
 const {createRoot}=window.ReactDOM;
-import { Heading, Icon, go, Modal, Share } from './ui.js';
+import { Heading, Icon, go, Modal } from './ui.js';
 import { dateText, example, lengthText } from './model.js';
-import { getRoom, rooms, readInvite, urlFor, invite } from './links.js';
-import { Results, Remove, ImportReply } from './Results.js';
+import { getRoom, rooms, urlFor, invite } from './links.js';
+import { Results, Remove } from './Results.js';
 import { Schedule, Participate } from './Slots.js';
+import { cloud, lookup, message } from './sync.js';
 import Create from './Create.js';
 const _jsx=(tag,props,key)=>React.createElement(tag,key===undefined?props:{...props,key}), _jsxs=_jsx, _Fragment=React.Fragment;
 function History({
@@ -12,22 +13,12 @@ function History({
 }) {
   const [page, setPage] = useState(0);
   const [filter, setFilter] = useState('전체');
-  const [show, setShow] = useState('');
   const list = rooms().filter(r => filter === '전체' || (filter === '만든 모임' ? r.key : !r.key));
   const index = Math.max(0, Math.min(page, Math.ceil(list.length / 8) - 1));
-  const room = getRoom(show);
   return _jsxs(_Fragment, {
     children: [_jsx(Heading, {
       title: "\uB0B4 \uBAA8\uC784",
-      sub: "\uC774 \uBE0C\uB77C\uC6B0\uC800\uC5D0\uC11C \uB9CC\uB4E4\uAC70\uB098 \uC751\uB2F5\uD55C \uBAA8\uC784\uC774\uC5D0\uC694.",
-      children: _jsxs("button", {
-        onClick: () => setShow('import'),
-        className: "secondary",
-        children: [_jsx(Icon, {
-          name: "ArrowDownToLine",
-          size: 17
-        }), "\uC751\uB2F5 \uAC00\uC838\uC624\uAE30"]
-      })
+      sub: "\uC774 \uBE0C\uB77C\uC6B0\uC800\uC5D0\uC11C \uB9CC\uB4E4\uAC70\uB098 \uC751\uB2F5\uD55C \uBAA8\uC784\uC774\uC5D0\uC694."
     }), _jsxs("section", {
       className: "panel history",
       children: [_jsx("div", {
@@ -60,8 +51,8 @@ function History({
           })]
         }) : _jsx("button", {
           className: "quiet",
-          onClick: () => setShow(r.meeting.id),
-          children: "\uC751\uB2F5 \uB9C1\uD06C"
+          onClick: () => go('join/' + r.meeting.id),
+          children: "\uC751\uB2F5 \uC218\uC815"
         }), _jsx(Remove, {
           room: r,
           refresh: refresh
@@ -98,17 +89,42 @@ function History({
           })
         })]
       })]
-    }), (room === null || room === void 0 ? void 0 : room.reply) && _jsx(Modal, {
-      title: "\uB0B4 \uC751\uB2F5 \uB9C1\uD06C",
-      close: () => setShow(''),
-      children: _jsx(Share, {
-        url: urlFor(room.reply),
-        reply: true
-      })
-    }), show === 'import' && _jsx(ImportReply, {
-      close: () => setShow(''),
-      done: id => go('room/' + id)
     })]
+  });
+}
+function Join({
+  id
+}) {
+  const [meeting, setMeeting] = useState();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    cloud().then(service => lookup(id, service)).then(m => {
+      if (active) setMeeting(m);
+    }).catch(e => {
+      if (active) setError(message(e));
+    });
+    return () => {
+      active = false;
+    };
+  }, [id]);
+  if (meeting) return _jsx(Participate, {
+    meeting: meeting
+  });
+  return _jsx("section", {
+    className: "panel empty",
+    children: error ? _jsxs(_Fragment, {
+      children: [_jsx("p", {
+        role: "alert",
+        children: error
+      }), _jsx("button", {
+        className: "secondary",
+        onClick: () => location.reload(),
+        children: "\uB2E4\uC2DC \uC2DC\uB3C4"
+      })]
+    }) : _jsx("p", {
+      children: "\uBAA8\uC784\uC744 \uBD88\uB7EC\uC624\uACE0 \uC788\uC5B4\uC694\u2026"
+    })
   });
 }
 function Screen({
@@ -132,22 +148,8 @@ function Screen({
         refresh: refresh
       });
     case 'join':
-      try {
-        return _jsx(Participate, {
-          meeting: readInvite(code)
-        });
-      } catch {
-        break;
-      }
-    case 'reply':
-      return _jsxs(_Fragment, {
-        children: [_jsx(History, {
-          refresh: refresh
-        }), _jsx(ImportReply, {
-          hash: hash,
-          close: () => go('list'),
-          done: id => go('room/' + id)
-        })]
+      return _jsx(Join, {
+        id: code
       });
     case 'room':
       {
@@ -231,19 +233,19 @@ function App() {
         children: [_jsx("h3", {
           children: "\uBAA8\uC784\uC744 \uB9CC\uB4E4 \uB54C"
         }), _jsx("p", {
-          children: "\uB0A0\uC9DC\uC640 \uC18C\uC694 \uC2DC\uAC04\uC744 \uC815\uD558\uACE0, \uCD08\uB300 \uB9C1\uD06C\uB97C \uCE74\uD1A1\uC5D0 \uBD99\uC5EC\uB123\uC73C\uC138\uC694. \uB9C1\uD06C\uC5D0 \uBAA8\uC784 \uC774\uB984\uACFC \uB4F1\uB85D\uD55C \uBCC4\uBA85\uC774 \uD3EC\uD568\uB429\uB2C8\uB2E4."
+          children: "\uB0A0\uC9DC\uC640 \uC18C\uC694 \uC2DC\uAC04\uC744 \uC815\uD558\uACE0, \uCD08\uB300 \uB9C1\uD06C\uB97C \uCE74\uD1A1\uC5D0 \uBD99\uC5EC\uB123\uC73C\uC138\uC694. \uB9C1\uD06C\uB97C \uBC1B\uC740 \uC0AC\uB78C\uC774 \uBAA8\uC784 \uC774\uB984\uACFC \uB4F1\uB85D\uB41C \uBCC4\uBA85\uC744 \uBCFC \uC218 \uC788\uC5B4\uC694."
         })]
       }), _jsxs("div", {
         children: [_jsx("h3", {
           children: "\uCD08\uB300\uB97C \uBC1B\uC558\uC744 \uB54C"
         }), _jsx("p", {
-          children: "\uC774\uB984\uACFC \uC2DC\uAC04\uC744 \uC120\uD0DD\uD574 \uC751\uB2F5 \uB9C1\uD06C\uB97C \uB9CC\uB4E4\uACE0 \uC8FC\uCD5C\uC790\uC5D0\uAC8C \uBCF4\uB0B4\uC138\uC694. \uC9C1\uC811 \uC870\uC815\uD560 \uC218 \uC788\uB294 \uC2DC\uAC04\uB9CC \uC8FC\uD669\uC0C9\uC73C\uB85C \uD45C\uC2DC\uD558\uC138\uC694."
+          children: "\uC774\uB984\uACFC \uC2DC\uAC04\uC744 \uACE0\uB978 \uB4A4 \uC751\uB2F5 \uC81C\uCD9C\uC744 \uB204\uB974\uBA74 \uB05D\uC774\uC5D0\uC694. \uAC19\uC740 \uBE0C\uB77C\uC6B0\uC800\uC5D0\uC11C \uB2E4\uC2DC \uC5F4\uC5B4 \uC218\uC815\uD560 \uC218 \uC788\uC5B4\uC694. \uC9C1\uC811 \uC870\uC815\uD560 \uC218 \uC788\uB294 \uC2DC\uAC04\uB9CC \uC8FC\uD669\uC0C9\uC73C\uB85C \uD45C\uC2DC\uD558\uC138\uC694."
         })]
       }), _jsxs("div", {
         children: [_jsx("h3", {
           children: "\uC751\uB2F5\uC744 \uBAA8\uC744 \uB54C"
         }), _jsx("p", {
-          children: "\uBAA8\uC784\uC744 \uB9CC\uB4E0 \uBE0C\uB77C\uC6B0\uC800\uC5D0\uC11C \uC751\uB2F5 \uB9C1\uD06C\uB97C \uC5F4\uAC70\uB098 \u2018\uB0B4 \uBAA8\uC784\u2019\uC5D0\uC11C \u2018\uC751\uB2F5 \uAC00\uC838\uC624\uAE30\u2019\uB97C \uB204\uB974\uC138\uC694. \uC5EC\uB7EC \uBA85\uC758 \uACB0\uACFC\uB97C \uBE44\uAD50\uD558\uACE0 \uC870\uC728\uD560 \uBB38\uAD6C\uB97C \uBCF5\uC0AC\uD560 \uC218 \uC788\uC5B4\uC694."
+          children: "\uBAA8\uC784\uC744 \uB9CC\uB4E0 \uBE0C\uB77C\uC6B0\uC800\uC758 \uB0B4 \uBAA8\uC784\uC5D0\uC11C \uACB0\uACFC\uB97C \uC5F4\uBA74 \uC0C8 \uC751\uB2F5\uC774 \uC790\uB3D9\uC73C\uB85C \uBC18\uC601\uB3FC\uC694. \uC5EC\uB7EC \uBA85\uC758 \uACB0\uACFC\uB97C \uBE44\uAD50\uD558\uACE0 \uC870\uC728\uD560 \uBB38\uAD6C\uB97C \uBCF5\uC0AC\uD560 \uC218 \uC788\uC5B4\uC694."
         })]
       }), _jsxs("div", {
         children: [_jsx("h3", {

@@ -132,14 +132,13 @@ export function Copy({
   });
 }
 export function Share({
-  url,
-  reply = false
+  url
 }) {
-  const title = reply ? 'TimeCap 모임 응답' : 'TimeCap 모임 초대';
+  const title = 'TimeCap 모임 초대';
   return _jsxs("div", {
     className: "share",
     children: [_jsx("p", {
-      children: reply ? '이 링크를 주최자에게 보내면 주최자가 결과에 추가할 수 있어요.' : '카카오톡에 초대 링크를 보내세요. 친구들이 보낸 응답 링크를 이 브라우저에서 열면 결과에 합쳐져요.'
+      children: "\uB2E8\uD1A1\uBC29\uC5D0 \uC774 \uB9C1\uD06C \uD558\uB098\uB9CC \uACF5\uC720\uD558\uC138\uC694. \uCE5C\uAD6C\uAC00 \uC81C\uCD9C\uD558\uBA74 \uCD94\uCC9C \uACB0\uACFC\uAC00 \uC790\uB3D9\uC73C\uB85C \uBC14\uB00C\uC5B4\uC694."
     }), _jsxs("div", {
       className: "row",
       children: [_jsx("input", {
@@ -150,7 +149,7 @@ export function Share({
       }), _jsx(Copy, {
         text: url,
         className: "primary",
-        label: reply ? '응답 링크 복사' : '초대 링크 복사'
+        label: "\uCD08\uB300 \uB9C1\uD06C \uBCF5\uC0AC"
       })]
     }), typeof navigator.share === 'function' && _jsxs("button", {
       className: "secondary full",

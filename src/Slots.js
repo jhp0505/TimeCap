@@ -1,7 +1,8 @@
 const React=window.React; const { useRef, useState }=React;
 import { clock, dateText, empty, emptyWeek, fromWeek, lengthText, range, weekdays } from './model.js';
-import { getRoom, merge, randomId, save, seal, urlFor } from './links.js';
-import { go, Heading, Icon, Modal, Share } from './ui.js';
+import { getRoom, randomId, save } from './links.js';
+import { go, Heading, Icon, Modal } from './ui.js';
+import { cloud, message, submit as sendVote } from './sync.js';
 import { ImportWeek } from './ImportWeek.js';
 const _jsx=(tag,props,key)=>React.createElement(tag,key===undefined?props:{...props,key}), _jsxs=_jsx, _Fragment=React.Fragment;
 function Grid({
@@ -231,7 +232,7 @@ export function Participate({
   const [paint, setPaint] = useState('1');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [reply, setReply] = useState('');
+  const [sent, setSent] = useState(false);
   const [confirm, setConfirm] = useState(false);
   async function submit() {
     const clean = name.trim();
@@ -240,7 +241,7 @@ export function Participate({
     setBusy(true);
     setError('');
     try {
-      var _getRoom, _room$mine, _room$mine$version, _room$mine2;
+      var _getRoom, _room$mine, _room$mine$version, _room$mine2, _getRoom2;
       const room = (_getRoom = getRoom(m.id)) !== null && _getRoom !== void 0 ? _getRoom : {
         meeting: m,
         votes: []
@@ -252,29 +253,43 @@ export function Participate({
         id: ((_room$mine = room.mine) === null || _room$mine === void 0 ? void 0 : _room$mine.id) || randomId(),
         version: ((_room$mine$version = (_room$mine2 = room.mine) === null || _room$mine2 === void 0 ? void 0 : _room$mine2.version) !== null && _room$mine$version !== void 0 ? _room$mine$version : 0) + 1
       };
-      if (room.key) {
-        save({
-          ...merge(room, vote),
-          mine: vote
-        });
-        go('room/' + m.id);
-      } else {
-        const hash = await seal(m, vote);
-        save({
-          ...room,
-          mine: vote,
-          reply: hash
-        });
-        setReply(urlFor(hash));
-      }
+      await sendVote(m, vote, await cloud());
+      const current = (_getRoom2 = getRoom(m.id)) !== null && _getRoom2 !== void 0 ? _getRoom2 : room;
+      save({
+        ...current,
+        mine: vote
+      });
+      if (room.key) go('room/' + m.id);else setSent(true);
       localStorage.setItem('timecap.name', clean);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '응답을 저장할 수 없어요.');
+      setError(message(e));
     } finally {
       setBusy(false);
       setConfirm(false);
     }
   }
+  if (sent) return _jsxs("section", {
+    className: "panel empty",
+    children: [_jsx(Icon, {
+      name: "CheckCircle2",
+      size: 42
+    }), _jsx("h2", {
+      children: "\uC751\uB2F5\uC744 \uC800\uC7A5\uD588\uC5B4\uC694"
+    }), _jsxs("p", {
+      children: [m.title, " \uBAA8\uC784\uC5D0 \uBC18\uC601\uB410\uC5B4\uC694. \uAC19\uC740 \uB9C1\uD06C\uC5D0\uC11C \uB2E4\uC2DC \uC218\uC815\uD560 \uC218 \uC788\uC5B4\uC694."]
+    }), _jsxs("div", {
+      className: "row",
+      children: [_jsx("button", {
+        className: "secondary",
+        onClick: () => setSent(false),
+        children: "\uB0B4 \uC751\uB2F5 \uC218\uC815"
+      }), _jsx("button", {
+        className: "primary",
+        onClick: () => go('list'),
+        children: "\uB0B4 \uBAA8\uC784\uC73C\uB85C"
+      })]
+    })]
+  });
   return _jsxs(_Fragment, {
     children: [_jsx(Heading, {
       title: m.title,
@@ -292,6 +307,7 @@ export function Participate({
       }) : _jsxs("label", {
         className: "name",
         children: ["\uCC38\uC5EC \uC774\uB984", _jsx("input", {
+          readOnly: !!mine,
           placeholder: "\uC774\uB984 \uB610\uB294 \uB2C9\uB124\uC784",
           maxLength: 16,
           value: name,
@@ -348,7 +364,7 @@ export function Participate({
         className: "bottom row between wrap",
         children: [_jsx("span", {
           className: "muted",
-          children: local !== null && local !== void 0 && local.key ? '내 응답을 결과에 바로 반영해요.' : '링크를 만들어 주최자에게 보내면 응답이 전달돼요.'
+          children: "\uC81C\uCD9C\uD55C \uC2DC\uAC04\uB9CC \uC8FC\uCD5C\uC790\uC5D0\uAC8C \uC804\uB2EC\uB3FC\uC694."
         }), _jsxs("button", {
           className: "primary",
           disabled: busy,
@@ -356,7 +372,7 @@ export function Participate({
           children: [_jsx(Icon, {
             name: "Send",
             size: 17
-          }), local !== null && local !== void 0 && local.key ? '응답 제출' : '응답 링크 만들기']
+          }), busy ? '저장 중…' : mine ? '응답 수정하기' : '응답 제출']
         })]
       })]
     }), confirm && _jsxs(Modal, {
@@ -369,19 +385,6 @@ export function Participate({
         disabled: busy,
         onClick: submit,
         children: "\uBAA8\uB450 \uC5B4\uB824\uC6C0\uC73C\uB85C \uC751\uB2F5"
-      })]
-    }), reply && _jsxs(Modal, {
-      title: "\uC751\uB2F5 \uB9C1\uD06C\uB97C \uBCF4\uB0B4 \uC8FC\uC138\uC694",
-      close: () => setReply(''),
-      children: [_jsx(Share, {
-        url: reply,
-        reply: true
-      }), _jsxs("button", {
-        className: "quiet",
-        onClick: () => go('list'),
-        children: ["\uB0B4 \uBAA8\uC784\uC73C\uB85C \uC774\uB3D9", _jsx(Icon, {
-          name: "ChevronRight"
-        })]
       })]
     })]
   });

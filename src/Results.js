@@ -1,7 +1,8 @@
 const React=window.React; const { useState }=React;
 import { clock, dateText, rank, topThree, lengthText } from './model.js';
-import { erase, getRoom, invite, collectReplies, save } from './links.js';
-import { Copy, go, Heading, Icon, Modal, Share } from './ui.js';
+import { erase, getRoom, invite, save } from './links.js';
+import { cloud, watch, seatId, message } from './sync.js';
+import { Copy, go, Heading, Icon, Share } from './ui.js';
 const _jsx=(tag,props,key)=>React.createElement(tag,key===undefined?props:{...props,key}), _jsxs=_jsx, _Fragment=React.Fragment;
 function Option({
   item,
@@ -60,81 +61,6 @@ function Option({
     })]
   });
 }
-export function ImportReply({
-  hash,
-  close,
-  done,
-  expectedId
-}) {
-  const [text, setText] = useState(hash ? '#' + hash : '');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [draft, setDraft] = useState();
-  React.useEffect(() => {
-    let current = true;
-    setError('');
-    setDraft(undefined);
-    if (!text.trim()) return;
-    collectReplies(text, getRoom, expectedId).then(({
-      result,
-      added
-    }) => {
-      if (current) setDraft({
-        title: result.meeting.title,
-        names: added
-      });
-    }).catch(e => {
-      if (current) setError(e.message);
-    });
-    return () => {
-      current = false;
-    };
-  }, [text, expectedId]);
-  async function accept() {
-    if (!draft || loading) return;
-    setLoading(true);
-    try {
-      const {
-        result
-      } = await collectReplies(text, getRoom, expectedId);
-      save(result);
-      done(result.meeting.id);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-  return _jsxs(Modal, {
-    title: "\uC751\uB2F5 \uAC00\uC838\uC624\uAE30",
-    close: close,
-    children: [!hash && _jsxs(_Fragment, {
-      children: [_jsx("p", {
-        children: "\uB2E8\uD1A1\uBC29\uC5D0\uC11C \uBCF5\uC0AC\uD55C \uC751\uB2F5 \uB9C1\uD06C\uB97C \uD55C\uAEBC\uBC88\uC5D0 \uB123\uC5B4\uB3C4 \uB3FC\uC694. \uAC19\uC740 \uC0AC\uB78C\uC774 \uBCF4\uB0B8 \uC5EC\uB7EC \uC751\uB2F5 \uC911 \uAC00\uC7A5 \uCD5C\uADFC \uAC83\uB9CC \uBC18\uC601\uD574\uC694."
-      }), _jsx("textarea", {
-        "aria-label": "\uC751\uB2F5 \uB9C1\uD06C",
-        disabled: loading,
-        value: text,
-        placeholder: "\uCE5C\uAD6C\uAC00 \uBCF4\uB0B8 \uC751\uB2F5 \uB9C1\uD06C\uB97C \uBD99\uC5EC\uB123\uC73C\uC138\uC694.",
-        onChange: e => setText(e.target.value)
-      })]
-    }), draft && _jsxs("p", {
-      children: [_jsx("b", {
-        children: draft.title
-      }), " \uBAA8\uC784\uC5D0 ", _jsx("b", {
-        children: draft.names.join(', ')
-      }), " \uB2D8\uC758 \uC751\uB2F5\uC744 \uBC18\uC601\uD560\uAE4C\uC694?"]
-    }), error && _jsx("p", {
-      role: "alert",
-      children: error
-    }), draft && _jsx("button", {
-      className: "primary full",
-      disabled: loading,
-      onClick: accept,
-      children: "\uACB0\uACFC\uC5D0 \uBC18\uC601\uD558\uAE30"
-    })]
-  });
-}
 export function Results({
   room,
   example = false,
@@ -144,7 +70,52 @@ export function Results({
     meeting: m,
     votes
   } = room;
-  const [show, setShow] = useState('');
+  const [status, setStatus] = useState('연결 중…');
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [online, setOnline] = useState(navigator.onLine);
+  React.useEffect(() => {
+    const change = () => setOnline(navigator.onLine);
+    window.addEventListener('online', change);
+    window.addEventListener('offline', change);
+    return () => {
+      window.removeEventListener('online', change);
+      window.removeEventListener('offline', change);
+    };
+  }, []);
+  React.useEffect(() => {
+    if (example) return;
+    let active = true;
+    let stop = () => {};
+    setError('');
+    setStatus('연결 중…');
+    cloud().then(service => {
+      if (!active) return;
+      stop = watch(room, service, (next, skipped) => {
+        const current = getRoom(m.id);
+        if (!(current !== null && current !== void 0 && current.key) || !active) return;
+        const mine = current.mine && next.find(v => {
+          var _current$mine;
+          return v.id === ((_current$mine = current.mine) === null || _current$mine === void 0 ? void 0 : _current$mine.id);
+        });
+        save({
+          ...current,
+          mine,
+          votes: next
+        });
+        setStatus(skipped ? skipped + '개 응답 확인 필요' : '실시간 반영 중');
+        refresh();
+      }, () => {
+        if (active) setError('새 응답을 불러올 수 없어요. 모임을 만든 브라우저에서 다시 시도해 주세요.');
+      });
+    }).catch(e => {
+      if (active) setError(message(e));
+    });
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [m.id, example, retry]);
   const [filter, setFilter] = useState(-1);
   const [limit, setLimit] = useState(8);
   const ranked = rank(m, votes);
@@ -160,14 +131,18 @@ export function Results({
         children: [_jsx(Icon, {
           name: "ArrowLeft"
         }), "\uBAA8\uC784 \uB9CC\uB4E4\uAE30"]
-      }) : _jsxs("button", {
-        className: "secondary",
-        onClick: () => setShow('import'),
-        children: [_jsx(Icon, {
-          name: "ArrowDownToLine",
-          size: 17
-        }), "\uC751\uB2F5 \uAC00\uC838\uC624\uAE30"]
+      }) : _jsx("span", {
+        className: "count",
+        role: "status",
+        children: !online ? '오프라인' : error ? '연결 안 됨' : status
       })
+    }), error && _jsxs("p", {
+      role: "alert",
+      children: [error, " ", _jsx("button", {
+        className: "quiet",
+        onClick: () => setRetry(i => i + 1),
+        children: "\uB2E4\uC2DC \uC2DC\uB3C4"
+      })]
     }), _jsxs("div", {
       className: "result-layout",
       children: [_jsxs("section", {
@@ -209,7 +184,7 @@ export function Results({
           }), _jsx("h3", {
             children: votes.length ? '이 조건에 맞는 시간이 없어요.' : '첫 응답을 기다리고 있어요.'
           }), _jsx("p", {
-            children: votes.length ? '다른 조건의 후보를 확인해 보세요.' : '초대 링크를 공유하고 응답을 가져오세요.'
+            children: votes.length ? '다른 조건의 후보를 확인해 보세요.' : '초대 링크를 공유하면 응답이 여기에 모여요.'
           })]
         })]
       }), _jsxs("aside", {
@@ -245,17 +220,13 @@ export function Results({
             }), !example && _jsx("button", {
               "aria-label": v.name + ' 응답 삭제',
               className: "icon",
-              onClick: () => {
-                var _latest$mine;
+              onClick: async () => {
                 if (!confirm(v.name + ' 님의 응답을 삭제할까요?')) return;
-                const latest = getRoom(m.id);
-                if (!latest) return go('list');
-                save({
-                  ...latest,
-                  votes: latest.votes.filter(o => o.id !== v.id),
-                  mine: ((_latest$mine = latest.mine) === null || _latest$mine === void 0 ? void 0 : _latest$mine.id) === v.id ? undefined : latest.mine
-                });
-                refresh();
+                try {
+                  await (await cloud()).remove(m.id, await seatId(m.id, v.name));
+                } catch (e) {
+                  setError(message(e));
+                }
               },
               children: _jsx(Icon, {
                 name: "X",
@@ -267,18 +238,10 @@ export function Results({
           }), !votes.length && !missing.length && _jsx("p", {
             children: "\uCC38\uC5EC\uD55C \uC774\uB984\uC774 \uC5EC\uAE30\uC5D0 \uD45C\uC2DC\uB3FC\uC694."
           }), !example && _jsx("p", {
-            children: "\uBCC4\uBA85\uC740 \uCC38\uC5EC\uC790\uAC00 \uC9C1\uC811 \uC120\uD0DD\uD569\uB2C8\uB2E4. \uC751\uB2F5\uACFC \uACB0\uACFC\uB294 \uC774 \uBE0C\uB77C\uC6B0\uC800\uC5D0 \uC800\uC7A5\uB3FC\uC694."
+            children: "\uBCC4\uBA85\uC740 \uCC38\uC5EC\uC790\uAC00 \uC9C1\uC811 \uC120\uD0DD\uD569\uB2C8\uB2E4. \uC751\uB2F5\uC744 \uC0AD\uC81C\uD558\uBA74 \uD574\uB2F9 \uC774\uB984\uC73C\uB85C \uB2E4\uC2DC \uCC38\uC5EC\uD560 \uC218 \uC788\uC5B4\uC694."
           })]
         })]
       })]
-    }), show === 'import' && _jsx(ImportReply, {
-      expectedId: m.id,
-      close: () => setShow(''),
-      done: id => {
-        setShow('');
-        refresh();
-        go('room/' + id);
-      }
     })]
   });
 }
@@ -289,10 +252,16 @@ export function Remove({
   return _jsx("button", {
     className: "icon",
     "aria-label": room.meeting.title + ' 삭제',
-    onClick: () => {
-      if (confirm('이 브라우저에서 모임을 삭제할까요? ' + (room.key ? '이후에는 이미 보낸 초대의 응답을 열 수 없어요.' : '기존 응답을 수정할 수 없어요.'))) {
-        erase(room.meeting.id);
+    onClick: async () => {
+      if (!confirm(room.key ? '모임과 모든 응답을 삭제할까요? 초대 링크도 더 이상 쓸 수 없어요.' : '내 응답을 삭제하고 모임에서 나갈까요?')) return;
+      try {
+        const service = await cloud();
+        const id = room.meeting.id;
+        if (room.key) await service.close(id);else if (room.mine) await service.remove(id, await seatId(id, room.mine.name));
+        erase(id);
         refresh();
+      } catch (e) {
+        window.alert(message(e));
       }
     },
     children: _jsx(Icon, {
