@@ -24,6 +24,9 @@ try {
   await host.getByPlaceholder('예시) 와플 스터디').fill('TimeCap Test')
   await click(host,'다음 주 평일')
   await host.evaluate(()=>document.fonts.ready)
+  const fillRatio=await host.locator('.days button[aria-pressed=true]').first().evaluate(el=>
+    el.querySelector('span').getBoundingClientRect().width/el.clientWidth)
+  assert.ok(fillRatio>0.98, 'selected date must fill its cell')
   await host.screenshot({path:'snapshots/create.png',fullPage:true})
   await host.getByText('참석자 미리 등록').click()
   await host.getByLabel('참석자 별명').fill('한결, 지우')

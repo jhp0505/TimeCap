@@ -28,7 +28,7 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
   }
   return <section className="panel calendar">
     <div className="row between">
-      <h2>후보 날짜 <span className="count">{dates.length}일 선택</span></h2>
+      <h2><span className="step">01</span>후보 날짜 <span className="count">{dates.length}일 선택</span></h2>
       <button className="quiet" onClick={()=>{setWarning('');setDates([])}}><Icon name="RotateCcw" size={15}/>초기화</button>
     </div>
     <div className="month row between">
@@ -44,9 +44,7 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
       {range(weeks*7).map(i=>{
         const d=addDays(start,i),active=dates.includes(d)
         return <button key={d} aria-label={d} aria-pressed={active} disabled={d<now}
-          className={[d===now?'current':'',!d.startsWith(month)?'faint':'',
-            active&&i%7&&dates.includes(addDays(d,-1))?'prev':'',
-            active&&i%7!==6&&dates.includes(addDays(d,1))?'next':''].join(' ')}
+          className={[d===now?'current':'',!d.startsWith(month)?'faint':''].join(' ')}
           onClick={()=>select(d)}><span>{asDate(d).getUTCDate()}</span></button>
       })}
     </div>
@@ -90,13 +88,13 @@ export default function Create() {
     }
   }
   return <>
-    <Heading title="모임 만들기" sub="함께할 날짜와 시간대를 정하고, 초대 링크를 공유하세요.">
-      <button className="sample" onClick={()=>go('example')}><Icon name="Sparkles" size={17}/>추천 결과 미리보기<Icon name="ChevronRight" size={15}/></button>
+    <Heading title="모임 만들기" sub="날짜와 시간대를 정하고 단톡방에 링크 하나만 공유하세요.">
+      <button className="sample" onClick={()=>go('example')}>추천 결과 미리보기<Icon name="ArrowUpRight" size={17}/></button>
     </Heading>
     <div className="create-layout">
       <Calendar dates={dates} setDates={setDates}/>
       <section className="panel options">
-        <h2>모임 정보</h2>
+        <h2><span className="step">02</span>모임 정보</h2>
         <label>모임 이름<input value={title} maxLength={50} placeholder="예시) 와플 스터디" onChange={e=>setTitle(e.target.value)}/></label>
         <div><div className="field-title">모임 시간</div>
           <div className="segments">{[2,4,6,8].map(n=><button key={n} aria-pressed={duration===n} onClick={()=>setDuration(n)}>{lengthText(n)}</button>)}</div>
