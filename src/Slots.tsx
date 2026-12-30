@@ -123,6 +123,7 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
     const grid=touchGrid.current
     if(week||!grid)return
     let pending:{x:number,y:number,index:number,timer:number}|null=null
+    let origin=0
     function cancel(){
       if(pending)window.clearTimeout(pending.timer)
       pending=null
@@ -134,9 +135,10 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
       if(e.touches.length!==1||!slot)return
       const {clientX:x,clientY:y}=e.touches[0]
       const index=Number(slot.dataset.index)
+      origin=window.scrollY
       const timer=window.setTimeout(()=>{
         pending=null
-        actions.current.begin(index)
+        if(Math.abs(window.scrollY-origin)<3)actions.current.begin(index)
       },300)
       pending={x,y,index,timer}
     }
@@ -150,15 +152,19 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
       if(pending&&Math.hypot(x-pending.x,y-pending.y)>7)cancel()
       if(!drag.current)return
       if(e.cancelable)e.preventDefault()
+      if(Math.abs(window.scrollY-origin)>=3){
+        onChange(drag.current.slots.join(''))
+        return cancel()
+      }
       paintAt(e.touches[0])
     }
     function endTouch(e:TouchEvent){
       // Browsers can coalesce the final moves before the finger lifts.
-      if(pending)actions.current.begin(pending.index)
+      if(pending&&Math.abs(window.scrollY-origin)<3)actions.current.begin(pending.index)
       else if(drag.current&&e.changedTouches.length)paintAt(e.changedTouches[0])
       cancel()
     }
-    grid.addEventListener('touchstart',startTouch,{passive:true})
+    grid.addEventListener('touchstart',startTouch,{passive:false})
     grid.addEventListener('touchmove',moveTouch,{passive:false})
     grid.addEventListener('touchend',endTouch)
     grid.addEventListener('touchcancel',cancel)
@@ -169,7 +175,7 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
       grid.removeEventListener('touchend',endTouch)
       grid.removeEventListener('touchcancel',cancel)
     }
-  },[week,first])
+  },[week,first,onChange])
   const labelsForState=week?['비어 있음','고정 일정']:['선택 안 됨','가능','조정 가능']
   function slotButton(label:string,k:number,j:number) {
     const i=(first+k)*height+j
