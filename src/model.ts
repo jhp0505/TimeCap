@@ -30,6 +30,17 @@ export function dateText(d: string) {
   return (date.getUTCMonth()+1) + '/' + date.getUTCDate() + ' (' + weekdays[dayIndex(d)] + ')'
 }
 
+// A week-long preset can start one row before the last date's month grid.
+export function monthDays(month:string, dates:string[]) {
+  const first=asDate(month+'-01')
+  const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0))
+  const sunday=addDays(month+'-01',-first.getUTCDay())
+  const previous=addDays(sunday,-7)
+  const extra=dates.some(day=>day>=previous&&day<sunday) && dates.some(day=>day.startsWith(month))
+  const weeks=Math.ceil((first.getUTCDay()+last.getUTCDate())/7)+(extra?1:0)
+  return range(weeks*7).map(i=>addDays(extra?previous:sunday,i))
+}
+
 export interface Poll {
   title: string
   dates: string[]
