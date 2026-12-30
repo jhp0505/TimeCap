@@ -212,6 +212,23 @@ try {
   console.log('Warm create to invite in emulator (ms)',Date.now()-started)
   assert.equal(configRequests,1)
   await checkWidth(host)
+  const roomUrl=host.url()
+  await host.goto(invite)
+  await host.locator('.multi-days').waitFor()
+  await checkHeight(host,'compact invite')
+  await click(host,'확대')
+  await host.evaluate(()=>window.scrollTo(0,640))
+  const checkPinned=async (page,selectors)=>{
+    for(const selector of selectors){
+      const box=await page.locator(selector).first().boundingBox()
+      assert.ok(box.y>=-1&&box.y+box.height<=page.viewportSize().height+1,selector+' '+JSON.stringify(box))
+    }
+  }
+  assert.ok(await host.evaluate(()=>scrollY>500))
+  await checkPinned(host,['.join-info .name-choices','.modes','.grid-head','.join-submit .primary','.scale-button'])
+  await host.screenshot({path:'snapshots/scroll-desktop.png',animations:'disabled'})
+  await host.goto(roomUrl)
+  await host.getByLabel('TimeCap 모임 초대 링크').waitFor()
   await guest.goto(url+'#week')
   await checkBrand(guest)
   await checkWeekStart(guest)
@@ -232,7 +249,7 @@ try {
   assert.equal(await guest.locator('[data-index="4"]').getAttribute('data-state'),'1')
   await checkWidth(guest)
   assert.equal(await guest.locator('.multi-days .slot').count(),3*60)
-  assert.ok(await guest.locator('.join-times .grid-scroll').evaluate(el=>el.scrollHeight<=el.clientHeight+1))
+  assert.equal(await guest.locator('.join-times .page-grid').evaluate(el=>getComputedStyle(el).overflowY),'visible')
   assert.deepEqual(await guest.locator('.modes button').allTextContents(),['가능','조정 가능'])
   const zoom=guest.getByRole('button',{name:'확대',exact:true})
   const target=await zoom.boundingBox()
@@ -244,7 +261,69 @@ try {
   assert.equal(await firstSlot.getAttribute('data-state'),'1')
   await firstSlot.tap()
   assert.equal(await firstSlot.getAttribute('data-state'),'0')
+  const cdp=await guest.context().newCDPSession(guest)
+  const touch=(type,point)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]})
+  const center=async i=>{
+    const box=await guest.locator('.multi-days [data-index="'+i+'"]').boundingBox()
+    return {x:box.x+box.width/2,y:box.y+box.height/2}
+  }
+  // Grid rows interleave dates, while response indices run down each date.
+  const savedStates=()=>guest.locator('.multi-days .slot').evaluateAll(nodes=>
+    nodes.sort((a,b)=>Number(a.dataset.index)-Number(b.dataset.index)).map(n=>n.dataset.state).join(''))
+  const initialStates=await savedStates()
+  for(const state of ['1','0']){
+    await touch('touchStart',await center(0))
+    await guest.locator('.multi-days [data-index="0"][data-state="'+state+'"]').waitFor({timeout:2000})
+    for(const i of [1,2,3])await touch('touchMove',await center(i))
+    await touch('touchEnd')
+    assert.equal(await guest.evaluate(()=>scrollY),0,'drag should not pan the page')
+    await guest.locator('.multi-days [data-index="3"][data-state="'+state+'"]').waitFor({timeout:2000})
+    assert.equal((await savedStates()).slice(0,4),state.repeat(4))
+  }
+  const swipe=await center(8)
+  await touch('touchStart',swipe)
+  for(let step=1;step<=6;step++){
+    await touch('touchMove',{...swipe,y:swipe.y-step*32})
+    await guest.waitForTimeout(20)
+  }
+  await touch('touchEnd')
+  await guest.waitForFunction(()=>scrollY>50)
+  // Let momentum finish before checking the pinned controls.
+  await guest.waitForFunction(async ()=>{
+    const before=scrollY
+    await new Promise(resolve=>setTimeout(resolve,100))
+    return before===scrollY
+  },undefined,{timeout:4000})
+  assert.equal(await savedStates(),initialStates,'page swipe must not edit slots')
+  await cdp.detach()
+  await guest.evaluate(async ()=>{
+    window.scrollTo(0,700)
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  })
+  const verifyFooter=async ()=>{
+    const bounds=await guest.locator('.join-submit .primary').evaluate(button=>{
+      const rect=button.getBoundingClientRect()
+      return {bottom:rect.bottom,screen:visualViewport.height+visualViewport.offsetTop,
+        tappable:button.contains(document.elementFromPoint(rect.left+10,rect.bottom-2))}
+    })
+    console.log('Mobile submit control',bounds)
+    assert.ok(bounds.tappable&&bounds.bottom<=bounds.screen)
+  }
+  await verifyFooter()
+  await checkPinned(guest,['.modes','.grid-head','.join-submit .primary','.scale-button'])
+  await guest.screenshot({path:'snapshots/scroll-mobile.png',animations:'disabled'})
+  await click(guest,'뒤 날짜')
+  assert.equal(await guest.locator('.multi-days .slot').count(),120)
+  await click(guest,'앞 날짜')
+  assert.equal(await savedStates(),initialStates)
+  await guest.evaluate(()=>window.scrollTo(0,document.body.scrollHeight))
+  await checkPinned(guest,['.modes','.grid-head','.join-submit .primary','.multi-days [data-index="59"]'])
+  const lastSlot=await guest.locator('.multi-days [data-index="59"]').boundingBox()
+  assert.ok(lastSlot.y+lastSlot.height<=(await guest.locator('.join-submit').boundingBox()).y)
+  await verifyFooter()
+  await guest.screenshot({path:'snapshots/last-time.png',animations:'disabled'})
   await guest.getByRole('button',{name:'한눈에 보기',exact:true}).tap()
+  await guest.evaluate(()=>window.scrollTo(0,0))
   await checkWidth(guest)
   await click(guest,'조정 가능')
   await guest.locator('[data-index="4"]').tap()
