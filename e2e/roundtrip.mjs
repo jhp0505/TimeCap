@@ -312,6 +312,7 @@ try {
   }
   const midBottom=await verifyFooter()
   await checkPinned(guest,['.modes','.grid-head','.join-submit .primary','.scale-button'])
+  await guest.waitForTimeout(350) // Capture after the mobile viewport has finished compositing.
   await guest.screenshot({path:'snapshots/scroll-mobile.png',animations:'disabled'})
   await click(guest,'뒤 날짜')
   assert.equal(await guest.locator('.multi-days .slot').count(),120)
