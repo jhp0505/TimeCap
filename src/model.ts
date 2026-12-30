@@ -35,7 +35,7 @@ export interface Poll {
   dates: string[]
   start: number
   end: number
-  duration: number
+  duration: number // 0 finds continuous windows. Positive values preserve fixed-length invitations.
   names: string[]
 }
 export interface Meeting extends Poll {
@@ -72,34 +72,59 @@ export interface Candidate {
   cost: number
 }
 
+function describe(day:string, start:number, end:number, offset:number, votes:Vote[]) {
+  const option: Candidate = {day, start, end, available: 0, missed: [], cost: 0, changes: []}
+  for (const {name, slots} of votes) {
+    const segment = slots.slice(offset, offset + end - start)
+    if (segment.includes('0')) {
+      option.missed.push(name)
+    } else if (segment.includes('2')) {
+      const intervals: string[] = []
+      let minutes = 0
+      for (const match of segment.matchAll(/2+/g)) {
+        const first = start + match.index!
+        intervals.push(clock(first) + '–' + clock(first + match[0].length))
+        minutes += match[0].length * 15
+      }
+      option.changes.push({name, intervals, minutes})
+      option.cost += minutes
+    } else option.available++
+  }
+  return option
+}
+
+// A flexible window ends when extending it would change at least one person's
+// attendance category. Compare identities, not just totals, at both boundaries.
+function flexibleWindows(day:string, m:Poll, base:number, votes:Vote[], out:Candidate[]) {
+  const width=m.end-m.start
+  const states=votes.map(v=>Array.from(v.slots.slice(base,base+width),s=>s==='1'?0:s==='2'?1:2))
+  for(let left=0;left<width;left++){
+    const worst=states.map(()=>0)
+    for(let right=left;right<width;right++){
+      for(let i=0;i<states.length;i++)worst[i]=Math.max(worst[i],states[i][right])
+      if(worst.every(s=>s===2))break
+      if(left && states.every((s,i)=>s[left-1]<=worst[i]))break
+      if(right+1<width && states.every((s,i)=>s[right+1]<=worst[i]))continue
+      out.push(describe(day,m.start+left,m.start+right+1,base+left,votes))
+    }
+  }
+}
+
 export function rank(m: Poll, votes: Vote[]) {
   const candidates: Candidate[] = []
   if (!votes.length) return candidates
   m.dates.forEach((day, index) => {
-    for (let start = m.start; start + m.duration <= m.end; start++) {
-      const offset = index * (m.end - m.start) + start - m.start
-      const option: Candidate = {day, start, end: start + m.duration, available: 0, missed: [], cost: 0, changes: []}
-      for (const {name, slots} of votes) {
-        const window = slots.slice(offset, offset + m.duration)
-        if (window.includes('0')) {
-          option.missed.push(name)
-        } else if (window.includes('2')) {
-          const intervals: string[] = []
-          let minutes = 0
-          for (const match of window.matchAll(/2+/g)) {
-            const first = start + match.index!
-            intervals.push(clock(first) + '–' + clock(first + match[0].length))
-            minutes += match[0].length * 15
-          }
-          option.changes.push({name, intervals, minutes})
-          option.cost += minutes
-        } else option.available++
-      }
-      if (option.available || option.changes.length) candidates.push(option)
+    const base = index * (m.end - m.start)
+    if (!m.duration) return flexibleWindows(day,m,base,votes,candidates)
+    // Invitations created before flexible lengths keep their original duration.
+    for (let start=m.start; start+m.duration<=m.end; start++) {
+      const item=describe(day,start,start+m.duration,base+start-m.start,votes)
+      if (item.available || item.changes.length) candidates.push(item)
     }
   })
   return candidates.sort((a,b) => b.available - a.available ||
-    b.changes.length - a.changes.length || a.cost - b.cost)
+    b.changes.length - a.changes.length || a.cost - b.cost ||
+    (b.end-b.start) - (a.end-a.start))
 }
 
 export function topThree(items: Candidate[]) {
@@ -155,13 +180,13 @@ export function sampleWeek(pixels: Uint8ClampedArray, width: number, days: numbe
 
 export function example(): Room {
   const monday = addDays(today(), 7 - dayIndex(today()))
-  const meeting: Meeting = {title:'스터디 첫 모임', start:68, end:84, duration:4,
+  const meeting: Meeting = {title:'스터디 첫 모임', start:68, end:84, duration:0,
     dates:[1,2,3].map(n => addDays(monday, n)), names:['지우','수현','정민','서연','민준'], id:'example', publicKey:''}
   const votes = meeting.names.map((name,i) => {
     const slots = empty(meeting).split('')
-    slots.fill('1',4,8)
+    slots.fill('1',4,10)
     if (i === 4) slots[4] = '2'
-    if (i !== 2) slots.fill('1',24,28)
+    if (i !== 2) slots.fill('1',24,29)
     slots.fill('1',32,36)
     if (i === 0 || i === 1) slots[35] = '2'
     return {id:String(i),name,slots:slots.join(''),version:1}

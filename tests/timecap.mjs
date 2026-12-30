@@ -18,7 +18,7 @@ test('one person must be available for the full meeting',()=>{
 test('rank counts first, then negotiable attendees, then minutes',()=>{
   const {meeting,votes}=example()
   const best=topThree(rank(meeting,votes))
-  assert.deepEqual(best.map(c=>[c.available,c.changes.length,c.cost]),[[4,1,15],[4,0,0],[3,2,30]])
+  assert.deepEqual(best.map(c=>[c.available,c.changes.length,c.cost]),[[5,0,0],[5,0,0],[4,0,0]])
   assert.equal(rank(poll,[]).length,0)
   const alternatives=rank({...poll,end:44},[vote('가','11111111'),vote('나','22222111')])
   assert.equal(alternatives[0].start,40)
@@ -155,4 +155,20 @@ test('weekly editor maps late nights to the next calendar day without losing old
   const week=emptyWeek().split('')
   for(const i of [67,68,69,6*weekRows+68])week[calendarSlot(i)]='1'
   assert.equal(fromWeek({...poll,start:0,end:4,dates:['2027-01-04','2027-01-05']},week.join('')),'01110011')
+})
+
+test('flexible invitations show continuous windows and never cross days',async()=>{
+  const m={...poll,duration:0,end:44,dates:[...poll.dates,'2027-01-05']}
+  const room=await newRoom(m)
+  assert.deepEqual(readInvite(encodeMeeting(room.meeting)),room.meeting)
+  assert.throws(()=>readInvite(encodeMeeting({...room.meeting,end:m.start})))
+  const items=rank(m,[vote('가','1111111111111100'),vote('나','1111111111111100')])
+  assert.deepEqual(items.map(c=>[c.day,c.start,c.end]),[[m.dates[0],36,44],[m.dates[1],36,42]])
+})
+
+test('equal counts with different names are not combined, and short overlaps remain visible',()=>{
+  const items=rank({...poll,duration:0},[vote('가','1100'),vote('나','0111')])
+  assert.deepEqual(items.map(c=>[c.start,c.end,c.missed]),[[37,38,[]],[37,40,['가']],[36,38,['나']]])
+  const flexible=rank({...poll,duration:0},[vote('가','1111'),vote('나','2111')])
+  assert.deepEqual(flexible.map(c=>[c.start,c.end,c.available,c.cost]),[[37,40,2,0],[36,40,1,15]])
 })

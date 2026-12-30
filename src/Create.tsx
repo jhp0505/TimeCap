@@ -1,5 +1,5 @@
 import React, {useState} from 'react'
-import {asDate, range, iso, today, addDays, dayIndex, dateText, maxDates, lengthText, maxPeople} from './model.ts'
+import {asDate, range, iso, today, addDays, dayIndex, dateText, maxDates, maxPeople} from './model.ts'
 import {cloud, publish, message} from './sync.ts'
 import {newRoom, save, erase} from './links.ts'
 import {Icon, Heading, go, TimeSelect} from './ui.tsx'
@@ -28,7 +28,7 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
   }
   return <section className="panel calendar">
     <div className="row between">
-      <h2><span className="step">01</span>후보 날짜 <span className="count">{dates.length}일 선택</span></h2>
+      <h2><Icon name="CalendarDays" size={21}/>후보 날짜 <span className="count">{dates.length}일 선택</span></h2>
     </div>
     <div className="month row between">
       <strong>{year}년 {m+1}월</strong>
@@ -60,7 +60,6 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
 export default function Create() {
   const [dates,setDates] = useState<string[]>([])
   const [title,setTitle] = useState('')
-  const [duration,setDuration] = useState(4)
   const [start,setStart] = useState(36)
   const [end,setEnd] = useState(84)
   const [list,setList] = useState('')
@@ -70,12 +69,12 @@ export default function Create() {
   const names = list.split(/[,，\n]/).map(n=>n.trim()).filter(Boolean)
   async function create() {
     if(!dates.length) return setError('후보 날짜를 하나 이상 선택해 주세요.')
-    if(end-start<duration) return setError('모임 길이 이상으로 시간대를 설정해 주세요.')
+    if(end<=start) return setError('종료 시간을 시작 시간보다 늦게 선택해 주세요.')
     if(names.length > maxPeople || names.some(n=>n.length >16)) return setError('이름은 16자 이내로 30명까지 등록할 수 있어요.')
     if(new Set(names).size!==names.length) return setError('같은 이름은 구별할 수 있게 적어 주세요.')
     setBusy(true)
     try {
-      const room=await newRoom({title:title.trim()||'새 모임',dates,duration,start,end,names})
+      const room=await newRoom({title:title.trim()||'새 모임',dates,duration:0,start,end,names})
       const service=await cloud()
       save(room)
       try {await publish(room.meeting,service)}
@@ -93,11 +92,8 @@ export default function Create() {
     <div className="create-layout">
       <Calendar dates={dates} setDates={setDates}/>
       <section className="panel options">
-        <h2><span className="step">02</span>모임 정보</h2>
+        <h2><Icon name="Clock3" size={21}/>모임 정보</h2>
         <label>모임 이름<input value={title} maxLength={50} placeholder="예시) 와플 스터디" onChange={e=>setTitle(e.target.value)}/></label>
-        <div><div className="field-title">모임 시간</div>
-          <div className="segments">{[2,4,6,8].map(n=><button key={n} aria-pressed={duration===n} onClick={()=>setDuration(n)}>{lengthText(n)}</button>)}</div>
-        </div>
         <div><div className="field-title">후보 시간대 <small>한국 시간</small></div>
           <div className="row times"><TimeSelect label="시작 시간" value={start} end={94} onChange={setStart}/><span>–</span>
             <TimeSelect label="종료 시간" value={end} start={2} onChange={setEnd}/></div>
