@@ -16,6 +16,7 @@ function Option({item,total}:{item:Candidate,total:number}) {
     <div className="attendance" aria-hidden="true">
       <i style={{flex:item.available}}/><i style={{flex:item.changes.length}}/><i style={{flex:item.missed.length}}/>
     </div>
+    {!all&&<div className="keyline"><span>가능 {item.available}명</span><span>조정 가능 {item.changes.length}명</span><span>어려움 {item.missed.length}명</span></div>}
     {all&&<p>응답자 모두가 처음부터 끝까지 참석할 수 있어요.</p>}
     {!!item.changes.length&&<div className="changes">
       {item.changes.map(c=><div key={c.name} className="row between wrap">
@@ -72,9 +73,9 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
     {error&&<p role="alert">{error} <button className="quiet" onClick={()=>setRetry(i=>i+1)}>다시 시도</button></p>}
     <div className="result-layout">
       <section className="panel ranking">
-        <div className="row between"><h2><Icon name="Sparkles"/>추천 시간</h2><span className="count">{votes.length}명 응답</span></div>
+        <div className="row between"><h2>추천 시간</h2><span className="count">{votes.length}명 응답</span></div>
         <div className="filters row">{['추천순','전원 가능','1명 제외','2명 제외'].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{setFilter(i-1);setLimit(8)}}>{name}</button>)}</div>
-        <p>{filter===-1?'겹치지 않는 시간 중 최대 3개를 추천해요. ':'응답자 기준이에요. '}보라색은 가능, 주황색은 조정 가능, 회색은 참석이 어려운 인원이에요.</p>
+        <p>{filter===-1?'겹치지 않는 시간 중 최대 3개를 추천해요. ':'응답자 기준이에요. '}시간을 조정할 수 있는 사람과 구간을 확인하세요.</p>
         {items.slice(0,limit).map(item=><Option key={item.day+item.start} item={item} total={votes.length}/>)}
         {limit<items.length&&<button className="secondary full" onClick={()=>setLimit(limit+8)}>시간 더 보기</button>}
         {!items.length&&<div className="empty"><Icon name="CalendarRange" size={32}/>
