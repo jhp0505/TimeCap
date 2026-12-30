@@ -22,7 +22,7 @@ export function Modal({title,close,children}: {title:string,close:()=>void,child
     el.showModal()
     return () => el.close()
   },[])
-  return <dialog ref={ref} onCancel={close} onClick={e=>{if(e.target === ref.current) close()}}>
+  return <dialog ref={ref} aria-label={title} onCancel={close} onClick={e=>{if(e.target === ref.current) close()}}>
     <div className="modal-body">
       <div className="row between"><h2>{title}</h2>
         <button className="icon" aria-label="닫기" onClick={close}><Icon name="X"/></button>

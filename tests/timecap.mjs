@@ -1,10 +1,27 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {example, empty, rank, topThree, sampleWeek, fromWeeklyJson, fromWeek, perDay} from '../src/model.ts'
+import {example, empty, responseDays, rank, topThree, sampleWeek, fromWeeklyJson, fromWeek, perDay} from '../src/model.ts'
 import {newRoom, invite, encodeMeeting, openReply, readInvite, seal, randomId} from '../src/links.ts'
 
 const poll = {title:'팀 미팅', dates:['2027-01-04'],start:36,end:40,duration:4,names:[]}
 const vote = (name, slots) => ({name,slots,id:randomId(),version:1})
+
+test('recommendations show the right people for the full time range',()=>{
+  const [result]=rank(poll,[vote('가','1111'),vote('나','1122'),vote('다','1011'),vote('라','1111')])
+  assert.deepEqual(result.availableNames,['가','라'])
+  assert.deepEqual(result.changes.map(person=>person.name),['나'])
+  assert.deepEqual(result.missed,['다'])
+})
+
+test('response details separate adjacent states, dates, gaps and midnight',()=>{
+  const dates=['2027-01-04','2027-01-05','2027-01-06']
+  const days=responseDays({...poll,dates,start:92,end:96},vote('가','011221020000'))
+  assert.deepEqual(days,[
+    {day:dates[0],intervals:[{start:93,end:95,flexible:false},{start:95,end:96,flexible:true}]},
+    {day:dates[1],intervals:[{start:92,end:93,flexible:true},{start:93,end:94,flexible:false},{start:95,end:96,flexible:true}]},
+    {day:dates[2],intervals:[]}
+  ])
+})
 
 test('one person must be available for the full meeting',()=>{
   assert.deepEqual(rank(poll,[vote('가','1100'),vote('나','0011')]),[])

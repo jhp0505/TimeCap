@@ -1,9 +1,9 @@
 import React, {useState} from 'react'
-import {clock, dateText, rank, topThree, lengthText, range} from './model.ts'
-import type {Candidate, Room, Meeting} from './model.ts'
+import {clock, dateText, rank, topThree, lengthText, range, responseDays} from './model.ts'
+import type {Candidate, Room, Meeting, Vote} from './model.ts'
 import {erase, getRoom, invite, save} from './links.ts'
 import {cloud, watch, seatId, message} from './sync.ts'
-import {Copy, go, Heading, Icon, Share} from './ui.tsx'
+import {Copy, go, Heading, Icon, Share, Modal} from './ui.tsx'
 
 const keyOf=(item:Candidate)=>[item.day,item.start,item.end].join('/')
 const timeOf=(item:Candidate)=>dateText(item.day)+' '+clock(item.start)+'–'+clock(item.end)
@@ -57,27 +57,55 @@ function Timeline({meeting,items,active,choose}:{
   </section>
 }
 
-function Option({item,total,index,active,focus}:{item:Candidate,total:number,index:number,active:boolean,focus:()=>void}) {
+function ResponseDetails({meeting,vote,close}:{meeting:Meeting,vote:Vote,close:()=>void}) {
+  const {start,end}=meeting
+  const percent=(slots:number)=>100*slots/(end-start)+'%'
+  return <Modal title={vote.name+'님의 응답'} close={close}>
+    <div className="response-details">
+      <div className="row between response-key">
+        <span>가능</span><span className="flexible">조정 가능</span>
+        <b>{clock(start)}–{clock(end)}</b>
+      </div>
+      {responseDays(meeting,vote).map(({day,intervals})=><section key={day}>
+        <div className="row">
+          <h3>{dateText(day)}</h3>
+          <div className="response-track" aria-hidden="true">
+            {intervals.map(i=><i key={i.start} className={i.flexible?'flexible':''}
+              style={{left:percent(i.start-start),width:percent(i.end-i.start)}}/>)}
+          </div>
+        </div>
+        <div className="response-ranges">
+          {intervals.map(i=><span key={i.start} className={i.flexible?'flexible':''}>
+            {clock(i.start)}–{clock(i.end)} <b>{i.flexible?'조정 가능':'가능'}</b>
+          </span>)}
+          {!intervals.length&&<span>선택한 시간 없음</span>}
+        </div>
+      </section>)}
+    </div>
+  </Modal>
+}
+
+function Option({item,index,active,focus,inspect}:{
+  item:Candidate,index:number,active:boolean,focus:()=>void,inspect:(name:string)=>void
+}) {
   const when=timeOf(item)
-  const all=item.available===total
+  const person=(name:string)=><button key={name} className="person" aria-haspopup="dialog"
+    aria-label={name+' 응답 보기'} onClick={()=>inspect(name)}>{name}</button>
   return <article id={'option-'+index} className={active?'option current-option':'option'}>
-    <div className="row between wrap">
-      <h3><button aria-label={when+' 시간표에서 보기'} aria-pressed={active} onClick={focus}>
-        <span className="rank-index">{index+1}</span>{when}<Icon name="CalendarDays" size={16}/>
-      </button></h3>
-      <span className={'badge'+(all?' unanimous':'')}>{all?'전원 가능':item.available+' / '+total+'명 가능'}</span>
-    </div>
-    <div className="attendance" aria-hidden="true">
-      <i style={{flex:item.available}}/><i style={{flex:item.changes.length}}/><i style={{flex:item.missed.length}}/>
-    </div>
-    {!all&&<div className="keyline"><span>가능 {item.available}명</span><span>조정 가능 {item.changes.length}명</span><span>어려움 {item.missed.length}명</span></div>}
-    {!!item.changes.length&&<div className="changes">
-      {item.changes.map(c=><div key={c.name} className="row between wrap">
-        <span><b>{c.name}</b> {c.intervals.join(', ')} <strong>{c.minutes}분 조정 가능</strong></span>
-        <Copy className="quiet" label="조율 문구 복사" text={c.name+'님, '+when+'에 모이려는데 '+c.intervals.join(', ')+' 시간을 조정할 수 있을까요?'}/>
-      </div>)}
+    <h3><button aria-label={when+' 시간표에서 보기'} aria-pressed={active} onClick={focus}>
+      <span className="rank-index">{index+1}</span>{when}<Icon name="CalendarDays" size={16}/>
+    </button></h3>
+    {!!item.available&&<div className="people">
+      <strong>{!item.changes.length&&!item.missed.length?'전원 가능':'가능'}</strong>
+      <div>{item.availableNames.map(person)}</div>
     </div>}
-    {!!item.missed.length&&<p>참석 어려움 · {item.missed.join(', ')}</p>}
+    {item.changes.map(c=><div key={c.name} className="people flexible">
+      <strong>조정 가능</strong>
+      <div>{person(c.name)}<span>{c.intervals.join(', ')} · {c.minutes}분 조정 가능</span>
+        <Copy className="quiet" label="조율 문구 복사" text={c.name+'님, '+when+'에 모이려는데 '+c.intervals.join(', ')+' 시간을 조정할 수 있을까요?'}/>
+      </div>
+    </div>)}
+    {!!item.missed.length&&<div className="people missed"><strong>불가</strong><div>{item.missed.map(person)}</div></div>}
   </article>
 }
 
@@ -115,6 +143,8 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
   const [filter,setFilter]=useState(-1)
   const [limit,setLimit]=useState(8)
   const [minimum,setMinimum]=useState(0)
+  const [person,setPerson]=useState('')
+  const inspected=votes.find(v=>v.name===person)
   const [selection,setSelection]=useState('')
   const all=React.useMemo(()=>rank(m,votes),[m,votes])
   const ranked=all.filter(item=>item.end-item.start>=minimum)
@@ -149,7 +179,7 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
         <div className="match-display">
         {!!visible.length&&<Timeline meeting={m} items={visible} active={active} choose={i=>choose(i,false)}/>}
         <div className="candidate-list">
-        {visible.map((item,i)=><Option key={keyOf(item)} item={item} total={votes.length}
+        {visible.map((item,i)=><Option key={keyOf(item)} item={item} inspect={setPerson}
           index={i} active={active===i} focus={()=>choose(i,true)}/> )}
         {limit<items.length&&<button className="secondary full" onClick={()=>setLimit(limit+8)}>시간 더 보기</button>}
         </div></div>
@@ -165,7 +195,9 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
         {(votes.length>0||missing.length>0)&&<section className="panel">
           <h2>응답 현황 <span className="count">{votes.length}{m.names.length?'/'+m.names.length:''}명</span></h2>
           {votes.map(v=><div key={v.id} className="attendee row between">
-            <span className="row"><Icon name="CheckCircle2" size={17}/>{v.name}</span>
+            <button className="attendee-name" aria-haspopup="dialog" aria-label={v.name+' 응답 보기'} onClick={()=>setPerson(v.name)}>
+              <Icon name="CheckCircle2" size={17}/>{v.name}<Icon name="ChevronRight" size={16}/>
+            </button>
             {!example&&<button aria-label={v.name+' 응답 삭제'} className="icon" onClick={async()=>{
               if(!confirm(v.name+' 님의 응답을 삭제할까요?'))return
               try {await (await cloud()).remove(m.id,await seatId(m.id,v.name))}
@@ -176,6 +208,7 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
         </section>}
       </aside>
     </div>
+    {inspected&&<ResponseDetails meeting={m} vote={inspected} close={()=>setPerson('')}/>}
   </>
 }
 

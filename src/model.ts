@@ -62,18 +62,31 @@ export function fromWeek(m: Poll, week: string) {
   }).join('')
 }
 
+export function responseDays(m:Poll, vote:Vote) {
+  const width=m.end-m.start
+  return m.dates.map((day,index)=>{
+    const slots=vote.slots.slice(index*width,(index+1)*width)
+    const intervals=Array.from(slots.matchAll(/1+|2+/g),match=>{
+      const start=m.start+match.index!
+      return {start,end:start+match[0].length,flexible:match[0][0]==='2'}
+    })
+    return {day,intervals}
+  })
+}
+
 export interface Candidate {
   day: string
   start: number
   end: number
   available: number
+  availableNames: string[]
   changes: {name: string, intervals: string[], minutes: number}[]
   missed: string[]
   cost: number
 }
 
 function describe(day:string, start:number, end:number, offset:number, votes:Vote[]) {
-  const option: Candidate = {day, start, end, available: 0, missed: [], cost: 0, changes: []}
+  const option: Candidate = {day, start, end, available: 0, availableNames: [], missed: [], cost: 0, changes: []}
   for (const {name, slots} of votes) {
     const segment = slots.slice(offset, offset + end - start)
     if (segment.includes('0')) {
@@ -88,8 +101,9 @@ function describe(day:string, start:number, end:number, offset:number, votes:Vot
       }
       option.changes.push({name, intervals, minutes})
       option.cost += minutes
-    } else option.available++
+    } else option.availableNames.push(name)
   }
+  option.available=option.availableNames.length
   return option
 }
 

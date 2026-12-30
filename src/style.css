@@ -8,7 +8,8 @@
   --cherry:#e62248;
   --berry:#ba163b;
   --ink:#112440;
-  --muted:#445a77;
+  --muted:#334763;
+  --blue:#124ecc;
   --line:#cbdcf2;
   --muted-bg:#e8f2ff;
   --paper:#e6f1ff;
@@ -62,7 +63,7 @@ main {padding:50px 0 64px}
 .create-layout,.result-layout {display:grid;grid-template-columns:1.18fr 1fr;gap:24px}
 .panel {min-width:0;background:#fff;border:1px solid var(--line);padding:31px 33px;
  }
-.count,.badge {font-size:13px;letter-spacing:-.02em;font-weight:600;color:var(--accent);background:var(--tint);padding:5px 10px;white-space:nowrap}
+.count {font-size:13px;letter-spacing:-.02em;font-weight:600;color:var(--accent);background:var(--tint);padding:5px 10px;white-space:nowrap}
 .quiet {font-size:13px;color:var(--muted);font-weight:500;min-height:30px;gap:5px}
 .quiet:hover,.guide:hover,.guests button:hover {color:var(--accent)}
 .icon,.today {height:34px;min-width:34px;color:var(--muted);font-size:13px}
@@ -76,10 +77,8 @@ main {padding:50px 0 64px}
 .days {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));row-gap:4px;align-items:center;flex:1;user-select:none}
 .days>span {text-align:center;font-size:13px;color:var(--muted);font-weight:600;padding-bottom:8px}
 .days>button {height:44px;position:relative;font:500 16px Arial,sans-serif;font-variant-numeric:tabular-nums}
-.days>:nth-child(7n+1) {color:var(--muted)}
-.days>:nth-child(7n) {color:var(--muted)}
 .days .faint {opacity:.65}
-.days button:disabled {color:#b4bfce}
+.days button:disabled {color:#8893a4}
 .days button span {position:relative;z-index:1;width:44px;height:44px;display:grid;place-items:center;}
 .days button:enabled:hover span {background:var(--tint);color:var(--accent)}
 .days button[aria-pressed=true] {opacity:1}
@@ -123,20 +122,17 @@ aside .panel {padding:25px}
 .share {margin-top:15px;display:grid;gap:14px}
 .share input {height:46px;color:var(--muted);white-space:nowrap;text-overflow:ellipsis;font-size:13px}
 .share+button {margin-top:12px}
-.attendee {margin:15px 0;font-size:15px;min-height:27px}
-.attendee span svg {color:var(--navy)}
-.attendee span {overflow-wrap:anywhere}
+.attendee {font-size:15px;gap:12px}
+.attendee-name {flex:1;justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;text-align:left;padding:0 5px;min-height:40px}
+.attendee-name svg:last-child {margin-left:auto}
+.attendee-name:hover {background:var(--muted-bg);color:var(--blue)}
+.attendee .icon {color:var(--muted)}
+.attendee .icon:hover {color:var(--berry)}
 aside h2 {margin-bottom:15px}
 .filters {gap:8px;margin:20px 0 12px}
 .filters button,.modes button {padding:8px 13px;min-height:38px}
 .ranking>p,.editor>p {font-size:13px}
 .option {border:1px solid var(--line);padding:20px;margin:15px 0}
-.option p {margin-top:9px;font-size:13px}
-.unanimous {background:var(--tint);color:var(--navy)}
-.changes {font-size:14px;line-height:1.6;margin-top:12px}
-.changes b {margin-right:6px;overflow-wrap:anywhere}
-.changes strong {color:var(--berry);font-size:13px;margin-left:4px}
-.changes .quiet {color:var(--accent);font-size:12px}
 .empty {min-height:270px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
 .empty svg {color:var(--accent)}
 .history .filters {margin-top:0}
@@ -248,7 +244,6 @@ body:has(dialog[open]) {overflow:hidden}
   .select-wrap svg:first-child {left:10px}
   .select-wrap svg:last-child {right:9px}
   .option {padding:14px}
-  .changes .row {gap:3px}
   .entry {gap:5px}
   .modal-body {padding:21px}
   .bottom button {width:100%}
@@ -266,10 +261,6 @@ body:has(dialog[open]) {overflow:hidden}
   .days button span {width:32px}
   .filters button {font-size:11px}
 }
-.attendance {display:flex;overflow:hidden;height:7px;margin-top:14px}
-.attendance i:first-child {background:var(--navy)}
-.attendance i:nth-child(2) {background:#fa98ae}
-.attendance i:last-child {background:#edf1f6}
 .editor p.applied {display:flex;align-items:center;gap:6px;color:var(--accent);margin:10px 0 4px}
 @media(max-width:370px){
  .filters button,.modes button {padding-inline:4px}
@@ -289,15 +280,13 @@ body:has(dialog[open]) {overflow:hidden}
 .month {margin:24px 0 14px}
 .days {align-items:stretch;row-gap:0;border:1px solid var(--line);border-right:0;border-bottom:0}
 .days>span,.days>button {border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
-.days>span {background:var(--muted-bg);padding:8px 0;color:var(--navy);font-weight:650}
-.days>span:first-child {color:var(--berry)}
-.days>span:nth-child(7) {color:var(--indigo)}
+.days>span {background:var(--navy);padding:8px 0;color:white;font-weight:700;border-color:var(--navy)}
 .days>button {min-height:46px;height:100%;padding:0;display:grid;place-items:stretch;font-weight:500}
 .days button span {position:absolute;inset:0;width:100%;height:100%}
 
 .days button.faint {opacity:1}
-.days button.faint:not([aria-pressed=true]) {color:#697e99}
-.days button:disabled {background:#fafcff}
+.days button.faint:enabled:not([aria-pressed=true]) {color:#535f76}
+.days button:disabled {background:#f4f6f9}
 .presets {border:0;padding:0;margin-top:18px}
 .presets button,.name-choices button {border:1px solid var(--line);background:white;color:var(--navy)}
 .selection {margin-top:15px}
@@ -313,14 +302,6 @@ button[aria-pressed=true]:is(.filters *,.name-choices *,.modes *) {position:rela
 .option {border:0;border-top:1px solid var(--line);padding:22px 0;margin:0}
 .option:first-of-type {background:white;border-top:2px solid var(--accent);margin-top:18px}
 .option h3 {font-variant-numeric:tabular-nums;font-size:20px}
-.keyline {display:flex;gap:16px;font-size:13px;color:var(--muted);margin-top:10px}
-.keyline span {display:flex;align-items:center;gap:5px}
-.keyline span:before {content:'';width:10px;height:10px;background:var(--navy)}
-.keyline span:nth-child(2):before {background:#fa98ae}
-.keyline span:last-child:before {background:#edf1f6}
-.changes .row {padding:6px 0}
-.changes .quiet {text-decoration:underline;text-underline-offset:4px;font-size:13px}
-.attendance {height:8px}
 [role=alert] {border-left:3px solid var(--cherry);padding:8px 12px;background:#fff2f5;color:var(--ink)}
 dialog {border:1px solid var(--ink)}
 @media(max-width:820px){
@@ -338,14 +319,12 @@ dialog {border:1px solid var(--ink)}
   h1 {font-size:28px}
   .option h3 {font-size:17px}
   .option {padding:19px 0}
-  .keyline {font-size:12px;gap:12px}
   .presets button,.filters button,.modes button {font-size:13px}
   .selection {font-size:13px}
   .days>button {min-height:39px}
   
 }
 @media(max-width:370px){
-  .keyline {font-size:11px;gap:8px}
   .presets button,.filters button {font-size:12px}
 }
 
@@ -364,21 +343,29 @@ main {padding:30px 0}
 h1 {font-size:36px;letter-spacing:-.055em;font-weight:800;color:var(--heading)}
 .heading p {margin-top:6px;font-size:15px}
 .sample {border:0;gap:4px}
-.create-layout {gap:clamp(32px,5vw,74px);grid-template-columns:1.18fr 1fr}
+.create-layout {--line:#b4c1d4;gap:clamp(32px,5vw,74px);grid-template-columns:1.18fr 1fr}
 .create-layout>.calendar {padding:23px 0 14px}
-.create-layout>.options {background:var(--paper);padding:24px 30px;gap:21px}
+.create-layout>.options {background:white;border:1px solid var(--navy);padding:23px 29px;gap:21px}
+.options :is(input,select,textarea):not(:focus),.presets button,.today {border-color:#8495af}
+.options :is(input,select,textarea) {color:var(--heading);font-weight:600}
+.options :is(label,.field-title,.guests button) {color:var(--heading);font-weight:700}
+.options .primary:disabled {background:#e1e6ed;color:#52627a;border-color:#e1e6ed}
+.days button:enabled {font-weight:700}
+.days button:enabled:not(.faint) {color:var(--heading)}
+.days button:focus-visible {z-index:2;outline-offset:-2px}
+.calendar .selection {color:var(--heading);font-weight:650}
 h2 {font-weight:750}
 h2 svg {color:var(--indigo);stroke-width:2.1}
 .month {margin:18px 0 10px}
 .days>button {min-height:42px}
-.days button[aria-pressed=true] span,.days button[aria-pressed=true]:hover span {background:var(--selected);color:var(--heading);font-weight:700}
+.days button[aria-pressed=true] span,.days button[aria-pressed=true]:hover span {background:var(--blue);color:white;font-weight:700}
 .days button[aria-pressed=true] {border-color:white}
-.days button[aria-pressed=true]:enabled:hover span {background:var(--selected-hover)}
+.days button[aria-pressed=true]:enabled:hover span {background:#0b389f}
 .primary {background:var(--navy);border-color:var(--heading);font-weight:700}
 .primary:hover:enabled {background:var(--navy);border-color:var(--navy)}
 .primary:disabled {background:#c7dcf7;border-color:#c7dcf7;color:#3b567a;opacity:1}
 .primary svg {color:inherit}
-.guests small {background:white}
+.guests small {background:#edf0f5;font-weight:600}
 .guests {padding-top:12px}
 .guests textarea {min-height:62px}
 .panel.editor {padding:18px 0 0;border:0}
@@ -417,9 +404,35 @@ h2 svg {color:var(--indigo);stroke-width:2.1}
 .option h3 button:hover,.current-option h3 svg {color:var(--berry)}
 .rank-index {font-size:14px;width:24px;height:24px;line-height:24px;background:var(--selected);color:var(--navy)}
 .current-option .rank-index {background:var(--navy);color:white}
-.option .badge {font-size:12px;padding:4px 7px}
-.option p,.keyline,.changes,.attendance {margin-top:7px}
-.changes .row {padding:2px 0}
+.people {display:grid;grid-template-columns:58px minmax(0,1fr);align-items:start;gap:6px;font-size:13px;margin-top:6px}
+.people strong {background:#e2edff;color:#083da5;text-align:center;font-size:12px;line-height:24px;margin-top:2px}
+.people.missed strong {background:#eef0f4;color:#37445c}
+.people.flexible strong {background:var(--adjust);color:var(--berry)}
+.people>div {display:flex;align-items:center;flex-wrap:wrap;gap:0 9px;min-width:0}
+.person {color:var(--navy);font-weight:650;min-height:28px;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#94acd4}
+.person:hover,.person:focus-visible {color:var(--blue);text-decoration-color:currentColor}
+.people .quiet {font-size:12px;text-decoration:underline;color:var(--navy);text-underline-offset:3px}
+.people span {color:var(--berry);font-size:12px;font-variant-numeric:tabular-nums}
+.response-details {font-variant-numeric:tabular-nums;font-size:13px}
+.response-key {justify-content:flex-start;padding-bottom:12px}
+.response-key b {margin-left:auto}
+.response-key span {display:flex;align-items:center;gap:5px;font-weight:650}
+.response-key span:before {content:"";height:10px;width:10px;background:var(--blue)}
+.response-details section {padding:12px 0;border-top:1px solid var(--line)}
+.response-details section:last-child {padding-bottom:0}
+.response-details h3 {margin:0;font-size:14px}
+.response-track {flex:1;position:relative;height:11px;background:#edf1f7}
+.response-track i {position:absolute;inset-block:0;background:var(--blue)}
+.response-track i.flexible,.response-key span.flexible:before {background:var(--cherry)}
+.response-ranges {display:flex;flex-wrap:wrap;gap:5px 13px;margin-top:7px;color:var(--muted)}
+.response-ranges b {color:#083da5;font-size:12px}
+.response-ranges .flexible b {color:var(--berry)}
+@media(max-width:820px){
+  .person {min-height:35px;font-size:14px}
+  .people strong {margin-top:5px}
+  .attendee-name {min-height:44px}
+  .modal-body:has(.response-details) {padding:18px 15px}
+}
 .result-layout .panel {padding-block:14px}
 .result-layout .ranking {padding-right:24px}
 .result-layout aside {padding-left:16px}
@@ -457,7 +470,6 @@ h2 svg {color:var(--indigo);stroke-width:2.1}
   .grid-head {padding:6px 0}
   .editor .grid-scroll {max-height:max(178px,calc(100dvh - 376px))}
   .result-layout .panel {padding-block:8px}
-  .attendee {margin:7px 0}
   .result-layout aside {max-height:calc(100dvh - 174px)}
   .candidate-list {max-height:max(246px,calc(100dvh - 321px))}
   .chart-scroll {max-height:max(210px,calc(100dvh - 364px))}
@@ -526,7 +538,7 @@ h2 svg {color:var(--indigo);stroke-width:2.1}
   main {flex:none;margin-block:0}
   main[data-view=week] {width:min(940px,calc(100% - 76px))}
 }
-.create-layout .count {padding:3px 8px;background:var(--tint);color:var(--navy);font-size:13px;font-weight:700}
+.create-layout .count {padding:3px 8px;background:var(--blue);color:white;font-size:13px;font-weight:700}
 .days .current span {font-weight:750}
 .current span::after {background:var(--cherry);height:3px}
 .sample {color:var(--navy);font-weight:700}
