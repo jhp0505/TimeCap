@@ -1,5 +1,5 @@
 import React, {useState} from 'react'
-import {asDate, range, iso, today, addDays, dayIndex, dateText, maxDates, maxPeople} from './model.ts'
+import {asDate, range, iso, today, addDays, dayIndex, dateText, maxDates, maxPeople, perDay} from './model.ts'
 import {cloud, publish, message} from './sync.ts'
 import {newRoom, save, erase} from './links.ts'
 import {Icon, Heading, go, TimeSelect} from './ui.tsx'
@@ -53,15 +53,15 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
       <button onClick={()=>preset(addDays(now,(5-dayIndex(now)+7)%7),2)}>다가오는 주말</button>
     </div>
     <div className="selection row" aria-live="polite"><Icon name="CalendarCheck" size={17}/>
-      {warning || (dates.length ? dates.length < 4 ? dates.map(dateText).join(', ') : dateText(dates[0])+' 외 '+(dates.length-1)+'일' : '달력에서 날짜를 선택해 주세요.')}</div>
+      {warning || (dates.length ? dates.length < 4 ? dates.map(dateText).join(', ') : dateText(dates[0])+' 외 '+(dates.length-1)+'일' : '날짜를 선택하세요.')}</div>
   </section>
 }
 
 export default function Create() {
   const [dates,setDates] = useState<string[]>([])
   const [title,setTitle] = useState('')
-  const [start,setStart] = useState(36)
-  const [end,setEnd] = useState(84)
+  const [start,setStart] = useState(9*4)
+  const [end,setEnd] = useState(perDay)
   const [list,setList] = useState('')
   const [show,setShow] = useState(false)
   const [busy,setBusy] = useState(false)
@@ -86,14 +86,14 @@ export default function Create() {
     }
   }
   return <>
-    <Heading title="모임 만들기" sub="날짜와 시간대를 정하고 단톡방에 링크 하나만 공유하세요.">
+    <Heading title="모임 만들기" sub="날짜와 시간대를 고른 뒤 초대 링크를 공유하세요.">
       <button className="sample" onClick={()=>go('example')}>추천 결과 미리보기<Icon name="ArrowUpRight" size={17}/></button>
     </Heading>
     <div className="create-layout">
       <Calendar dates={dates} setDates={setDates}/>
       <section className="panel options">
         <h2><Icon name="Clock3" size={21}/>모임 정보</h2>
-        <label>모임 이름<input value={title} maxLength={50} placeholder="예시) 와플 스터디" onChange={e=>setTitle(e.target.value)}/></label>
+        <label>모임 이름<input value={title} maxLength={50} placeholder="예) 기말고사 스터디" onChange={e=>setTitle(e.target.value)}/></label>
         <div><div className="field-title">후보 시간대 <small>한국 시간</small></div>
           <div className="row times"><TimeSelect label="시작 시간" value={start} end={94} onChange={setStart}/><span>–</span>
             <TimeSelect label="종료 시간" value={end} start={2} onChange={setEnd}/></div>
@@ -103,8 +103,8 @@ export default function Create() {
             <span className="row"><Icon name="UsersRound" size={18}/>참석자 미리 등록 <small>{names.length?names.length+'명':'선택'}</small></span>
             <Icon name={show?'ChevronUp':'ChevronDown'} size={17}/>
           </button>
-          {show&&<><textarea aria-label="참석자 별명" value={list} onChange={e=>setList(e.target.value)} placeholder="준호, 우식, 준식"/>
-            <p>쉼표나 줄바꿈으로 나눠 주세요. 링크를 받은 모두가 이 이름을 볼 수 있어요. 비워 두면 각자 입력해요.</p></>}
+          {show&&<><textarea aria-label="참석자 별명" value={list} onChange={e=>setList(e.target.value)} placeholder="지우, 수현, 민준"/>
+            <p>쉼표나 줄바꿈으로 구분하세요. 등록한 이름은 초대 링크에 공개돼요.</p></>}
         </div>
         {error&&<p role="alert">{error}</p>}
         <button className="primary large full" disabled={busy||!dates.length} onClick={create}><Icon name="Link2" size={21}/>초대 링크 만들기</button>

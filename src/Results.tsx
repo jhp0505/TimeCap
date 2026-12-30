@@ -71,15 +71,13 @@ function Option({item,total,index,active,focus}:{item:Candidate,total:number,ind
       <i style={{flex:item.available}}/><i style={{flex:item.changes.length}}/><i style={{flex:item.missed.length}}/>
     </div>
     {!all&&<div className="keyline"><span>가능 {item.available}명</span><span>조정 가능 {item.changes.length}명</span><span>어려움 {item.missed.length}명</span></div>}
-    {all&&<p>응답자 모두가 처음부터 끝까지 참석할 수 있어요.</p>}
     {!!item.changes.length&&<div className="changes">
       {item.changes.map(c=><div key={c.name} className="row between wrap">
         <span><b>{c.name}</b> {c.intervals.join(', ')} <strong>{c.minutes}분 조정 가능</strong></span>
-        <Copy className="quiet" label="조율 문구 복사" text={c.name+'님, '+when+'에 모이려고 해요. '+c.intervals.join(', ')+' 시간 조정이 가능할까요?'}/>
+        <Copy className="quiet" label="조율 문구 복사" text={c.name+'님, '+when+'에 모이려는데 '+c.intervals.join(', ')+' 시간을 조정할 수 있을까요?'}/>
       </div>)}
     </div>}
     {!!item.missed.length&&<p>참석 어려움 · {item.missed.join(', ')}</p>}
-    {!item.missed.length&&!all&&<p>표시한 구간을 조정하면 응답자 모두 참석할 수 있어요.</p>}
   </article>
 }
 
@@ -138,9 +136,9 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
     <div className="result-layout">
       <section className="panel ranking">
         <div className="row between"><h2>추천 시간</h2><span className="count">{votes.length}명 응답</span></div>
-        <div className="filters row">{['추천순','전원 가능','1명 제외','2명 제외'].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{setFilter(i-1);setLimit(8);setSelection('')}}>{name}</button>)}</div>
+        {!!votes.length&&<div className="filters row">{['추천순','전원 가능','1명 제외','2명 제외'].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{setFilter(i-1);setLimit(8);setSelection('')}}>{name}</button>)}</div>}
         {!!votes.length&&<div className="match-tools row between wrap">
-          <p>{filter===-1?'겹치지 않는 추천 시간 최대 3개':'응답자 기준 '+items.length+'개 구간'}</p>
+          <p>{filter===-1?'추천 '+items.length+'개':'조건에 맞는 시간 '+items.length+'개'}</p>
           {!m.duration&&<select aria-label="최소 길이" value={minimum} onChange={e=>{
             setMinimum(Number(e.target.value));setSelection('');setLimit(8)
           }}>
@@ -156,16 +154,15 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
         {limit<items.length&&<button className="secondary full" onClick={()=>setLimit(limit+8)}>시간 더 보기</button>}
         </div></div>
         {!items.length&&<div className="empty"><Icon name="CalendarRange" size={32}/>
-          <h3>{votes.length?'이 조건에 맞는 시간이 없어요.':'첫 응답을 기다리고 있어요.'}</h3>
-          <p>{votes.length?'다른 조건의 후보를 확인해 보세요.':'초대 링크를 공유하면 응답이 여기에 모여요.'}</p></div>}
+          <h3>{votes.length?'이 조건에 맞는 시간이 없어요.':'첫 응답을 기다리고 있어요.'}</h3></div>}
       </section>
       <aside>
         {!example&&<section className="panel">
-          <h2>친구 초대</h2>
+          <h2>초대 링크</h2>
           <Share url={invite(m)}/>
           <button className="secondary full" onClick={()=>location.href=invite(m)}><Icon name="SquarePen" size={17}/>{room.mine?'내 응답 수정':'내 시간 입력'}</button>
         </section>}
-        <section className="panel">
+        {(votes.length>0||missing.length>0)&&<section className="panel">
           <h2>응답 현황 <span className="count">{votes.length}{m.names.length?'/'+m.names.length:''}명</span></h2>
           {votes.map(v=><div key={v.id} className="attendee row between">
             <span className="row"><Icon name="CheckCircle2" size={17}/>{v.name}</span>
@@ -176,9 +173,7 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
             }}><Icon name="X" size={16}/></button>}
           </div>)}
           {!!missing.length&&<p>미응답 · {missing.join(', ')}</p>}
-          {!votes.length&&!missing.length&&<p>참여한 이름이 여기에 표시돼요.</p>}
-          {!example&&<p>별명은 참여자가 직접 선택합니다. 응답을 삭제하면 해당 이름으로 다시 참여할 수 있어요.</p>}
-        </section>
+        </section>}
       </aside>
     </div>
   </>
