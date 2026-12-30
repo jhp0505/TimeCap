@@ -7,6 +7,66 @@ const url = server.resolvedUrls.local[0]
 let browser
 try {
   browser = await chromium.launch({channel:'chrome',headless:true})
+  // One-off connectivity check in fresh contexts, with disposable anonymous users.
+  if(process.env.GITHUB_HEAD_REF==='feat/shared-recommendation-grid' && process.env.GITHUB_RUN_ATTEMPT==='1'){
+    const owner=await browser.newPage()
+    const phone=await browser.newPage({viewport:{width:375,height:820},isMobile:true,hasTouch:true})
+    for(const p of [owner,phone]) {
+      p.setDefaultTimeout(20000)
+      p.on('response',async r=>{
+        if(r.status()>=400 && r.url().includes('identitytoolkit.googleapis.com'))console.log('Auth',r.status(),(await r.json()).error?.message)
+      })
+    }
+    const click=(p,name)=>p.getByRole('button',{name,exact:true}).click()
+    let removed=false
+    try {
+      await owner.goto(url)
+      await owner.getByPlaceholder('예시) 와플 스터디').fill('TimeCap 연결 테스트')
+      await owner.locator('.days button:enabled').first().click()
+      await click(owner,'초대 링크 만들기')
+      const invite=await owner.getByLabel('TimeCap 모임 초대 링크').inputValue()
+      console.log('LIVE created')
+      await phone.goto(invite)
+      await phone.getByPlaceholder('이름 또는 닉네임').fill('테스트')
+      await click(phone,'전체 가능')
+      await click(phone,'응답 제출')
+      await phone.getByText('응답을 저장했어요').waitFor()
+      await owner.locator('.option').first().waitFor()
+      console.log('LIVE submit and listen passed')
+      await phone.reload()
+      await phone.locator('.slot').first().tap()
+      await click(phone,'응답 수정하기')
+      await phone.getByText('응답을 저장했어요').waitFor()
+      await owner.reload()
+      await owner.getByText('실시간 반영 중').waitFor()
+      await owner.locator('.option').first().getByText(/09:15/).first().waitFor()
+      console.log('LIVE edit and reload passed')
+    } finally {
+      for(const p of [owner,phone])console.log('LIVE alerts',await p.getByRole('alert').allTextContents())
+      await owner.goto(url+'#list')
+      await owner.getByRole('heading',{name:'내 모임',exact:true}).waitFor()
+      const remove=owner.getByLabel('TimeCap 연결 테스트 삭제')
+      if(await remove.count()){
+        owner.on('dialog',d=>d.accept())
+        await remove.click()
+        await remove.waitFor({state:'detached'})
+        removed=true
+        console.log('LIVE removed test room and response')
+      }
+      for(const page of [phone,owner])if(page.url().startsWith(url))await page.evaluate(async()=>{
+        const base='https://www.gstatic.com/firebasejs/13.5.1/firebase-'
+        const app=await import(base+'app.js')
+        if(!app.getApps().length)return
+        const sdk=await import(base+'auth.js')
+        const auth=sdk.getAuth()
+        await auth.authStateReady()
+        if(auth.currentUser?.isAnonymous)await sdk.deleteUser(auth.currentUser)
+      })
+      await owner.close()
+      await phone.close()
+    }
+    assert.ok(removed)
+  }
   const host = await browser.newPage({viewport:{width:1366,height:900}})
   const guest = await browser.newPage({viewport:{width:375,height:820},isMobile:true,hasTouch:true})
   const other = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
