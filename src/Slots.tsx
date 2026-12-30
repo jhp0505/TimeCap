@@ -26,6 +26,13 @@ function useGridZoom() {
   return {expanded,viewport,anchor,toggle}
 }
 
+function ZoomButton({zoom}:{zoom:ReturnType<typeof useGridZoom>}) {
+  return <button className="scale-button" aria-pressed={zoom.expanded} onClick={zoom.toggle}>
+    <Icon name={zoom.expanded?'ZoomOut':'ZoomIn'} size={20}/>
+    {zoom.expanded?'한눈에 보기':'확대'}
+  </button>
+}
+
 type GridProps = {
   zoom:ReturnType<typeof useGridZoom>
 
@@ -94,7 +101,7 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
     drag.current={start:i,slots:value.split(''),col:Math.floor(i/height),target:value[storageIndex(i)]===paint?'0':paint}
     apply(i)
   }
-  const labelsForState=week?['비어 있음','고정 일정']:['어려움','가능','조정 가능']
+  const labelsForState=week?['비어 있음','고정 일정']:['선택 안 됨','가능','조정 가능']
   function slotButton(label:string,k:number,j:number) {
     const i=(first+k)*height+j
     const slot=value[storageIndex(i)]
@@ -175,9 +182,7 @@ export function Schedule() {
     <section className={'panel editor week-editor'+(expanded?' expanded':'')}>
       <div className="row between wrap"><h2>고정 일정 <span className="count">{lengthText(week.split('1').length-1)||'0분'}</span></h2>
         <div className="row">
-          <button className="quiet scale-button" aria-pressed={expanded} onClick={zoom.toggle}>
-            <span aria-hidden>{expanded?'−':'+'}</span>{expanded?'한눈에 보기':'확대'}
-          </button>
+          <ZoomButton zoom={zoom}/>
           {old&&<button className="quiet" onClick={()=>{update(old);setOld('')}}>되돌리기</button>}
           {week.includes('1')&&<button className="quiet" onClick={()=>replace(emptyWeek())}>일정 모두 지우기</button>}
         </div>
@@ -244,8 +249,8 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
         {m.names.length?<div className="name-choices row wrap">{m.names.map(n=><button key={n} aria-pressed={name===n}
           disabled={!!mine&&mine.name!==n} onClick={()=>setName(n)}>{n}</button>)}</div>:
           <label className="name">참여 이름<input readOnly={!!mine} placeholder="이름 또는 닉네임" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></label>}
-        <div className="row modes">{['가능','조정 가능','어려움'].map((label,i)=>{
-          const state=String((i+1)%3)
+        <div className="row modes">{['가능','조정 가능'].map((label,i)=>{
+          const state=String(i+1)
           return <button key={state} data-mode={state} aria-label={label} aria-pressed={paint===state} onClick={()=>setPaint(state)}><i aria-hidden="true"/>{label}</button>
         })}</div>
         <div className="row wrap shortcuts">
@@ -259,9 +264,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
         <div className="row between">
           <h2>시간 선택</h2>
           {oneDay?<p>15분 단위 · 드래그로 선택</p>:
-            <button className="quiet scale-button" aria-pressed={expanded} onClick={zoom.toggle}>
-              <span aria-hidden>{expanded?'−':'+'}</span>{expanded?'한눈에 보기':'확대'}
-            </button>}
+            <ZoomButton zoom={zoom}/>}
         </div>
         <Grid zoom={zoom} labels={m.dates.map(dateText)} start={m.start} end={m.end} value={value} onChange={setValue} paint={paint}/>
       </div>
