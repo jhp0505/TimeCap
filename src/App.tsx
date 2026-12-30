@@ -15,7 +15,7 @@ function History({refresh}:{refresh:()=>void}) {
   const list=rooms().filter(r=>filter==='전체'||(filter==='만든 모임'?r.key:!r.key))
   const index=Math.max(0,Math.min(page,Math.ceil(list.length/8)-1))
   return <>
-    <Heading title="내 모임" sub="이 브라우저에서 만들거나 응답한 모임이에요."/>
+    <Heading title="내 모임" sub="이 브라우저에서 만들거나 참여한 모임이에요."/>
     <section className="panel history">
       <div className="row filters">{['전체','만든 모임','참여한 모임'].map(label=>
         <button key={label} aria-pressed={filter===label} onClick={()=>{setPage(0);setFilter(label)}}>{label}</button>)}</div>
@@ -128,11 +128,11 @@ function App() {
       <div hidden={hash!=='week'}><Schedule/></div>
     </React.Fragment>:<Screen key={hash} hash={hash} refresh={refresh}/>}</main>
     {guide&&<Modal title="TimeCap 사용 방법" close={()=>setGuide(false)}>
-      <div><h3>모임을 만들 때</h3><p>후보 날짜와 시간대를 정하고, 초대 링크를 카톡에 붙여넣으세요. 링크를 받은 사람이 모임 이름과 등록된 별명을 볼 수 있어요.</p></div>
-      <div><h3>초대를 받았을 때</h3><p>이름과 시간을 고른 뒤 응답 제출을 누르면 끝이에요. 같은 브라우저에서 다시 열어 수정할 수 있어요. 직접 조정할 수 있는 시간만 ‘조정 가능’으로 표시하세요.</p></div>
-      <div><h3>응답을 모을 때</h3><p>모임을 만든 브라우저의 내 모임에서 결과를 열면 새 응답이 자동으로 반영돼요. 추천을 누르면 시간표에서 해당 구간을 볼 수 있어요. 필요하면 최소 길이를 선택하세요.</p></div>
-      <div><h3>고정 시간표를 다시 쓸 때</h3><p>시간표 캡처나 JSON 파일을 불러와 매주 반복되는 일정을 저장하세요. 같은 브라우저에서 다음 초대를 열면 빈 시간이 먼저 선택돼요.</p></div>
-      <p>브라우저 데이터를 지우면 기존 모임과 응답을 여는 데 필요한 키도 삭제돼요.</p>
+      <div><h3>모임을 만들 때</h3><p>날짜와 시간대를 고르고 단톡방에 초대 링크 하나를 공유하세요. 이름을 미리 등록하지 않으면 각자 입력할 수 있어요.</p></div>
+      <div><h3>초대를 받았을 때</h3><p>이름과 시간을 선택한 뒤 응답을 제출하세요. 같은 브라우저에서 초대 링크를 다시 열면 수정할 수 있어요.</p></div>
+      <div><h3>응답을 모을 때</h3><p>모임을 만든 브라우저에서 ‘내 모임’을 열어 추천 시간을 확인하세요. 필요한 경우 최소 길이와 제외 인원을 선택하세요.</p></div>
+      <div><h3>고정 시간표를 다시 쓸 때</h3><p>반복 일정을 저장하면 다음 초대에서 빈 시간이 자동으로 선택돼요.</p></div>
+      <p>브라우저 데이터를 지우면 기존 모임의 결과 확인과 응답 수정이 어려워져요.</p>
       <button className="primary full" onClick={()=>setGuide(false)}>확인</button>
     </Modal>}
   </>

@@ -126,7 +126,7 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
     </div>
   }
   return <>
-    {week&&<div className="week-hint"><span ref={readout}>07:00–다음 날 02:00</span><span>15분 단위로 드래그해 선택하세요.</span></div>}
+    {week&&<div className="week-hint"><span ref={readout}>07:00–다음 날 02:00</span><span>15분 단위로 선택</span></div>}
     {!week&&<div className="week-hint"><span ref={readout}>{clock(start)}–{clock(end)}</span><span>15분 단위</span></div>}
     {labels.length>count&&<div className="row between pager">
       <button className="icon" disabled={!first} onClick={()=>setPage(first/count-1)} aria-label="앞 날짜"><Icon name="ChevronLeft"/></button>
@@ -169,7 +169,7 @@ export function Schedule() {
     setShow(false)
   }
   return <>
-    <Heading title="고정 시간표" sub="매주 반복되는 수업과 일정을 표시해 두면 응답할 때 자동으로 제외해요.">
+    <Heading title="고정 시간표" sub="반복 일정을 저장하면 모임에 응답할 때 자동으로 제외돼요.">
       <button className="secondary" onClick={()=>setShow(true)}><Icon name="ImageUp"/>고정 시간표 가져오기</button>
     </Heading>
     <section className={'panel editor week-editor'+(expanded?' expanded':'')}>
@@ -230,7 +230,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
   }
   if(sent)return <section className="panel empty">
     <Icon name="CheckCircle2" size={42}/><h2>응답을 저장했어요</h2>
-    <p>{m.title} 모임에 반영됐어요. 같은 링크에서 다시 수정할 수 있어요.</p>
+    <p>같은 링크에서 다시 수정할 수 있어요.</p>
     <div className="row"><button className="secondary" onClick={()=>setSent(false)}>내 응답 수정</button>
     <button className="primary" onClick={()=>go('list')}>내 모임으로</button></div>
   </section>
@@ -258,7 +258,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
       <div className="join-times">
         <div className="row between">
           <h2>시간 선택</h2>
-          {oneDay?<p>한 칸에 15분 · 드래그로 연속 선택</p>:
+          {oneDay?<p>15분 단위 · 드래그로 선택</p>:
             <button className="quiet scale-button" aria-pressed={expanded} onClick={zoom.toggle}>
               <span aria-hidden>{expanded?'−':'+'}</span>{expanded?'한눈에 보기':'확대'}
             </button>}
@@ -269,7 +269,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
         {error&&<p role="alert">{error}</p>}
         <div className="totals"><b>가능 {available}</b>{flexible&&<span>조정 가능 {flexible}</span>}</div>
         <button className="primary" disabled={busy} onClick={submit}><Icon name="Send" size={17}/>{busy?'저장 중…':mine?'응답 수정하기':'응답 제출'}</button>
-        <p>제출한 시간만 주최자에게 전달돼요.</p>
+        <p>주최자에게만 공개돼요.</p>
       </div>
     </section>
     {confirm&&<Modal title="가능한 시간이 없나요?" close={()=>setConfirm(false)}>
