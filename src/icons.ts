@@ -1,5 +1,7 @@
 // Lucide icon paths. License in public/NOTICE.txt.
 export const icons = {
+  ZoomIn: [["circle",{"cx":"10","cy":"10","r":"7.5"}],["path",{"d":"M15.5 15.5 21 21M7 10h6M10 7v6"}]],
+  ZoomOut: [["circle",{"cx":"10","cy":"10","r":"7.5"}],["path",{"d":"M15.5 15.5 21 21M7 10h6"}]],
   ArrowLeft: [["path",{"d":"m12 19-7-7 7-7"}],["path",{"d":"M19 12H5"}]],
   ArrowRight: [["path",{"d":"M5 12h14"}],["path",{"d":"m12 5 7 7-7 7"}]],
   ArrowUpRight: [["path",{"d":"M7 7h10v10"}],["path",{"d":"M7 17 17 7"}]],

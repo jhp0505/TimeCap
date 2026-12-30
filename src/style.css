@@ -157,8 +157,7 @@ body:has(dialog[open]) {overflow:hidden}
 .name-choices button {border:1px solid var(--line);flex:none;white-space:normal;overflow-wrap:anywhere}
 .tools {margin-top:24px}
 .modes {gap:6px}
-.modes i {display:block;width:10px;height:10px;background:#edf1f6}
-.modes [data-mode="1"] i {background:var(--selected)}
+.modes [data-mode="1"] i {display:block;width:10px;height:10px;background:var(--selected)}
 .modes [data-mode="2"] i {width:auto;height:auto;color:var(--berry);background:none}
 .modes [data-mode="2"] i::after {content:"△";font:12px Arial}
 .grid-scroll {overflow:auto;overflow-anchor:none;max-height:min(55vh,580px);border:1px solid var(--line);margin:17px 0 22px;overscroll-behavior:contain}
@@ -534,9 +533,12 @@ h2 svg {color:var(--indigo);stroke-width:2.1}
 .sample svg {color:var(--cherry)}
 .week-hint {display:flex;align-items:center;justify-content:space-between;margin-top:6px;color:var(--muted);font-size:13px;line-height:20px}
 .week-hint span:first-child {font-variant-numeric:tabular-nums;color:var(--ink);font-weight:550}
-.scale-button {padding:0 10px;background:var(--muted-bg);color:var(--ink)}
-.scale-button span {font:17px/1 Arial,sans-serif}
-.scale-button[aria-pressed=true] {background:var(--tint)}
+.scale-button {
+  min-height:44px;min-width:92px;padding:0 14px;gap:7px;
+  background:var(--navy);color:white;font-size:15px;font-weight:700
+}
+@media(hover:hover){.scale-button:hover {background:var(--accent)}}
+.scale-button:active {background:var(--heading)}
 /* 51 quarter-hours leave room for the 21:00 label under the sticky weekday header. */
 .week-editor {--frame:clamp(315px,calc(100dvh - 395px),660px);--quarter:calc((var(--frame) - 36px) / 51)}
 .week-editor .grid-scroll {height:var(--frame);max-height:none;scrollbar-width:thin;scrollbar-color:#c9cbd0 transparent}
@@ -568,7 +570,7 @@ h2 svg {color:var(--indigo);stroke-width:2.1}
   .week-editor .grid-scroll {margin-top:7px}
   .week-editor>.row:first-child {gap:6px}
   .week-editor .quiet {font-size:12px}
-  .week-editor .row .row {gap:8px}
+  .week-editor .row .row {gap:8px;flex-wrap:wrap}
   .week-editor h2 {font-size:16px;gap:6px}
   .week-editor .count {font-size:12px;padding:4px 6px}
 }
