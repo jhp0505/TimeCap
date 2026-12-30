@@ -20,7 +20,56 @@ try {
   }
   const click = (p,name) => p.getByRole('button',{name,exact:true}).click()
   const checkWidth = async p => assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  const checkWeekStart=async p=>{
+    await p.locator('.weekly').waitFor()
+    await p.evaluate(()=>document.fonts.ready)
+    const initial=await p.locator('.grid-scroll').evaluate(el=>{
+      const head=el.querySelector('.grid-head').getBoundingClientRect().bottom
+      const first=Array.from(el.querySelectorAll('.grid-time')).find(row=>row.getBoundingClientRect().top>=head-1)
+      return first && Math.abs(first.getBoundingClientRect().top-head)<1.1 ? first.textContent : JSON.stringify([first?.textContent,el.scrollTop,head,first?.getBoundingClientRect().top])
+    })
+    assert.equal(initial,'09:00')
+    assert.equal(await p.locator('.grid-time').first().textContent(),'07:00')
+    assert.equal(await p.locator('.grid-time').last().textContent(),'01:45')
+    assert.equal(await p.locator('.grid-end').textContent(),'02:00')
+  }
   await host.goto(url)
+  const createButton=host.getByRole('button',{name:'초대 링크 만들기'})
+  await createButton.waitFor()
+  assert.ok(await createButton.isDisabled())
+  const day=host.locator('.days button:enabled').first()
+  await day.click()
+  assert.ok(await createButton.isEnabled())
+  await day.click()
+  assert.ok(await createButton.isDisabled())
+  await host.getByText('달력에서 날짜를 선택해 주세요.').waitFor()
+  await host.getByRole('link',{name:'내 시간표'}).click()
+  await checkWeekStart(host)
+  const cell=i=>host.locator('.weekly [data-index="'+i+'"]')
+  const style=el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).borderTopColor,getComputedStyle(el).borderLeftColor]
+  const before=await cell(9).evaluate(style)
+  const drag=async (first,last)=>{
+    const box=async i=>{const b=await cell(i).boundingBox();return [b.x+b.width/2,b.y+b.height/2]}
+    await host.mouse.move(...await box(first))
+    await host.mouse.down()
+    await host.mouse.move(...await box(last),{steps:8})
+    await host.mouse.up()
+  }
+  await drag(8,11)
+  const after=await cell(9).evaluate(style)
+  assert.notEqual(before[0],after[0])
+  assert.deepEqual(before.slice(1),after.slice(1))
+  assert.equal(await host.locator('.slot[data-state="1"]').count(),4)
+  await host.evaluate(()=>document.fonts.ready)
+  await host.screenshot({path:'snapshots/week.png',fullPage:true})
+  await host.locator('.grid-scroll').evaluate(el=>el.scrollTop=el.scrollHeight)
+  await drag(67,69)
+  await click(host,'시간표 저장')
+  const stored=await host.evaluate(()=>localStorage.getItem('timecap.week'))
+  assert.equal(stored.slice(95,99),'1110')
+  await host.getByRole('link',{name:'내 시간표'}).click()
+  await checkWeekStart(host)
+  await host.getByRole('link',{name:'모임 만들기'}).click()
   await host.getByPlaceholder('예시) 와플 스터디').fill('TimeCap Test')
   await click(host,'다음 주 평일')
   await host.evaluate(()=>document.fonts.ready)
@@ -34,6 +83,9 @@ try {
   const invite = await host.getByLabel('TimeCap 모임 초대 링크').inputValue()
   await checkWidth(host)
   await guest.goto(url+'#week')
+  await checkWeekStart(guest)
+  await guest.locator('.weekly [data-index="8"]').tap()
+  await guest.screenshot({path:'snapshots/mobile-week.png',fullPage:true})
   await click(guest,'SNUTT 가져오기')
   await guest.locator('input[type=file]').setInputFiles({
     name:'class.json',mimeType:'application/json',

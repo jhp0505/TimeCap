@@ -139,3 +139,20 @@ test('an unreadable response does not hide valid votes',async()=>{
   assert.deepEqual(result,[1,1])
   assert.equal(await seatId('room','가'),await seatId('room','가'.normalize('NFD')))
 })
+
+test('weekly editor maps late nights to the next calendar day without losing old data',async()=>{
+  const {calendarSlot,weekRows,weekStart,weekEnd,emptyWeek}=await import('../src/model.ts')
+  assert.deepEqual([weekStart,weekEnd,weekRows],[28,104,76])
+  assert.equal(calendarSlot(0),28)
+  assert.equal(calendarSlot(8),36)
+  assert.equal(calendarSlot(67),95)
+  assert.equal(calendarSlot(68),96)
+  assert.equal(calendarSlot(75),103)
+  assert.equal(calendarSlot(6*weekRows+68),0)
+  assert.equal(calendarSlot(7*weekRows-1),7)
+  const indices=Array.from({length:7*weekRows},(_,i)=>calendarSlot(i))
+  assert.equal(new Set(indices).size,indices.length)
+  const week=emptyWeek().split('')
+  for(const i of [67,68,69,6*weekRows+68])week[calendarSlot(i)]='1'
+  assert.equal(fromWeek({...poll,start:0,end:4,dates:['2027-01-04','2027-01-05']},week.join('')),'01110011')
+})

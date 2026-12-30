@@ -1,5 +1,14 @@
 export const weekdays = '월화수목금토일'
 export const perDay = 96
+// The editor starts each column at 07:00 and ends at 02:00 the next day.
+// Stored weeks keep the calendar-day layout that imports and invitations use.
+export const weekStart = 7 * 4
+export const weekEnd = perDay + 2 * 4
+export const weekRows = weekEnd - weekStart
+export function calendarSlot(index: number) {
+  const day = Math.floor(index / weekRows)
+  return (day * perDay + weekStart + index % weekRows) % (7 * perDay)
+}
 export const maxDates = 14
 export const maxPeople = 30
 export const range = (n: number) => Array.from({length: n}, (_, i) => i)

@@ -6,7 +6,7 @@ import {Icon, Heading, go, TimeSelect} from './ui.tsx'
 
 function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>void}) {
   const now = today()
-  const [month, setMonth] = useState(dates[0].slice(0,7))
+  const [month, setMonth] = useState(()=>now.slice(0,7))
   const [warning, setWarning] = useState('')
   const first = asDate(month+'-01')
   const year = first.getUTCFullYear()
@@ -29,7 +29,6 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
   return <section className="panel calendar">
     <div className="row between">
       <h2><span className="step">01</span>후보 날짜 <span className="count">{dates.length}일 선택</span></h2>
-      <button className="quiet" onClick={()=>{setWarning('');setDates([])}}><Icon name="RotateCcw" size={15}/>초기화</button>
     </div>
     <div className="month row between">
       <strong>{year}년 {m+1}월</strong>
@@ -59,7 +58,7 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
 }
 
 export default function Create() {
-  const [dates,setDates] = useState(()=>range(3).map(n=>addDays(today(),n+1)))
+  const [dates,setDates] = useState<string[]>([])
   const [title,setTitle] = useState('')
   const [duration,setDuration] = useState(4)
   const [start,setStart] = useState(36)
@@ -112,7 +111,7 @@ export default function Create() {
             <p>쉼표나 줄바꿈으로 나눠 주세요. 링크를 받은 모두가 이 이름을 볼 수 있어요. 비워 두면 각자 입력해요.</p></>}
         </div>
         {error&&<p role="alert">{error}</p>}
-        <button className="primary large full" disabled={busy} onClick={create}><Icon name="Link2" size={21}/>초대 링크 만들기</button>
+        <button className="primary large full" disabled={busy||!dates.length} onClick={create}><Icon name="Link2" size={21}/>초대 링크 만들기</button>
       </section>
     </div>
   </>
