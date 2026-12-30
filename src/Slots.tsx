@@ -164,7 +164,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
     <button className="primary" onClick={()=>go('list')}>내 모임으로</button></div>
   </section>
   return <>
-    <Heading title={m.title} sub={lengthText(m.duration)+' 모임  /  '+m.dates.length+'일 중 선택  /  한국 시간'}/>
+    <Heading title={m.title} sub={(m.duration?lengthText(m.duration)+' 모임  /  ':'')+m.dates.length+'일 중 선택  /  한국 시간'}/>
     <section className="panel editor">
       {m.names.length?<div className="name-choices row wrap">{m.names.map(n=><button key={n} aria-pressed={name===n}
         disabled={!!mine&&mine.name!==n} onClick={()=>setName(n)}>{n}</button>)}</div>:

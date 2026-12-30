@@ -1,16 +1,69 @@
 import React, {useState} from 'react'
-import {clock, dateText, rank, topThree, lengthText} from './model.ts'
-import type {Candidate, Room} from './model.ts'
+import {clock, dateText, rank, topThree, lengthText, range} from './model.ts'
+import type {Candidate, Room, Meeting} from './model.ts'
 import {erase, getRoom, invite, save} from './links.ts'
 import {cloud, watch, seatId, message} from './sync.ts'
 import {Copy, go, Heading, Icon, Share} from './ui.tsx'
 
-function Option({item,total}:{item:Candidate,total:number}) {
-  const when=dateText(item.day)+' '+clock(item.start)+'–'+clock(item.end)
+const keyOf=(item:Candidate)=>[item.day,item.start,item.end].join('/')
+const timeOf=(item:Candidate)=>dateText(item.day)+' '+clock(item.start)+'–'+clock(item.end)
+
+function Timeline({meeting,items,active,choose}:{
+  meeting:Meeting,items:Candidate[],active:number,choose:(index:number)=>void
+}) {
+  const viewport=React.useRef<HTMLDivElement>(null)
+  const {dates,start,end}=meeting
+  const days=dates.map(day=>{
+    const lanes:number[]=[]
+    const blocks=items.map((item,i)=>({item,i})).filter(b=>b.item.day===day)
+      .sort((a,b)=>a.item.start-b.item.start).map(({item,i})=>{
+        let lane=lanes.findIndex(end=>end<=item.start)
+        if(lane<0)lane=lanes.length
+        lanes[lane]=item.end
+        return {item,i,lane}
+      })
+    return {day,blocks,count:Math.max(1,lanes.length)}
+  })
+  const selected=items[active]
+  React.useLayoutEffect(()=>{
+    const box=viewport.current
+    const block=box?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if(!box||!block)return
+    const parent=box.getBoundingClientRect(),rect=block.getBoundingClientRect()
+    box.scrollLeft+=rect.left-parent.left-(box.clientWidth-rect.width+48)/2
+    box.scrollTop+=rect.top-parent.top-Math.max(38,(box.clientHeight-rect.height+34)/2)
+  },[selected.day,selected.start,selected.end,items.length,active])
+  const labels=range(end-start+1).filter(n=>n===0||n===end-start||(n%4===0&&end-start-n>=2))
+  return <section className="timeline" aria-label="추천 시간표">
+    <div className="row between wrap chart-summary" aria-live="polite">
+      <strong>{active+1} · {timeOf(selected)}</strong><span>{lengthText(selected.end-selected.start)}</span>
+    </div>
+    <div className="chart-scroll" ref={viewport}>
+      <div className="chart" style={{gridTemplateColumns:'48px '+days.map(d=>'minmax('+Math.max(86,d.count*42)+'px,1fr)').join(' '),gridTemplateRows:'34px '+((end-start)*19)+'px 13px'}}>
+        <span className="chart-head">시간</span>
+        {days.map(d=><span className="chart-head" key={d.day}>{dateText(d.day)}</span>)}
+        <div className="chart-scale">{labels.map(n=><span key={n} style={{top:n*19}}>{clock(start+n)}</span>)}</div>
+        {days.map(({day,blocks,count})=><div className="chart-day" key={day}>
+          {labels.map(n=><i aria-hidden key={n} style={{top:n*19}}/>)}
+          {blocks.map(({item,i,lane})=><button key={keyOf(item)}
+            aria-label={(i+1)+'번 추천 '+timeOf(item)+' 상세 보기'} aria-pressed={i===active}
+            style={{top:(item.start-start)*19,height:(item.end-item.start)*19,
+              width:100/count+'%',left:100*lane/count+'%'}}
+            onClick={()=>choose(i)}>{i+1}</button>)}
+        </div>)}
+      </div>
+    </div>
+  </section>
+}
+
+function Option({item,total,index,active,focus}:{item:Candidate,total:number,index:number,active:boolean,focus:()=>void}) {
+  const when=timeOf(item)
   const all=item.available===total
-  return <article className="option">
+  return <article id={'option-'+index} className={active?'option current-option':'option'}>
     <div className="row between wrap">
-      <h3>{when}</h3>
+      <h3><button aria-label={when+' 시간표에서 보기'} aria-pressed={active} onClick={focus}>
+        <span className="rank-index">{index+1}</span>{when}<Icon name="CalendarDays" size={16}/>
+      </button></h3>
       <span className={'badge'+(all?' unanimous':'')}>{all?'전원 가능':item.available+' / '+total+'명 가능'}</span>
     </div>
     <div className="attendance" aria-hidden="true">
@@ -62,11 +115,21 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
   },[m.id,example,retry])
   const [filter,setFilter]=useState(-1)
   const [limit,setLimit]=useState(8)
-  const ranked=rank(m,votes)
+  const [minimum,setMinimum]=useState(0)
+  const [selection,setSelection]=useState('')
+  const all=React.useMemo(()=>rank(m,votes),[m,votes])
+  const ranked=all.filter(item=>item.end-item.start>=minimum)
   const items=filter===-1?topThree(ranked):ranked.filter(c=>votes.length-c.available===filter)
+  const visible=items.slice(0,limit)
+  const active=Math.max(0,visible.findIndex(item=>keyOf(item)===selection))
+  function choose(index:number,toGrid:boolean){
+    setSelection(keyOf(visible[index]))
+    const target=toGrid?document.querySelector('.timeline'):document.getElementById('option-'+index)
+    target?.scrollIntoView({block:'nearest'})
+  }
   const missing=m.names.filter(n=>!votes.some(v=>v.name===n))
   return <>
-    <Heading title={m.title} sub={(example?'예시 모임  /  ':'')+lengthText(m.duration)+'  /  '+dateText(m.dates[0])+(m.dates.length>1?' – '+dateText(m.dates[m.dates.length-1]):'')+'  /  한국 시간'}>
+    <Heading title={m.title} sub={(example?'예시 모임  /  ':'')+(m.duration?lengthText(m.duration)+'  /  ':'')+dateText(m.dates[0])+(m.dates.length>1?' – '+dateText(m.dates[m.dates.length-1]):'')+'  /  한국 시간'}>
       {example?<button className="secondary" onClick={()=>go('new')}><Icon name="ArrowLeft"/>모임 만들기</button>:
         <span className="count" role="status">{!online?'오프라인':error?'연결 안 됨':status}</span>}
     </Heading>
@@ -74,10 +137,23 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
     <div className="result-layout">
       <section className="panel ranking">
         <div className="row between"><h2>추천 시간</h2><span className="count">{votes.length}명 응답</span></div>
-        <div className="filters row">{['추천순','전원 가능','1명 제외','2명 제외'].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{setFilter(i-1);setLimit(8)}}>{name}</button>)}</div>
-        <p>{filter===-1?'겹치지 않는 시간 중 최대 3개를 추천해요. ':'응답자 기준이에요. '}시간을 조정할 수 있는 사람과 구간을 확인하세요.</p>
-        {items.slice(0,limit).map(item=><Option key={item.day+item.start} item={item} total={votes.length}/>)}
+        <div className="filters row">{['추천순','전원 가능','1명 제외','2명 제외'].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{setFilter(i-1);setLimit(8);setSelection('')}}>{name}</button>)}</div>
+        {!!votes.length&&<div className="match-tools row between wrap">
+          <p>{filter===-1?'겹치지 않는 추천 시간 최대 3개':'응답자 기준 '+items.length+'개 구간'}</p>
+          {!m.duration&&<select aria-label="최소 길이" value={minimum} onChange={e=>{
+            setMinimum(Number(e.target.value));setSelection('');setLimit(8)
+          }}>
+            <option value={0}>길이 제한 없음</option>
+            {[2,4,6,8,12].filter(n=>n<=m.end-m.start).map(n=><option key={n} value={n}>{lengthText(n)} 이상</option>)}
+          </select>}
+        </div>}
+        <div className="match-display">
+        {!!visible.length&&<Timeline meeting={m} items={visible} active={active} choose={i=>choose(i,false)}/>}
+        <div className="candidate-list">
+        {visible.map((item,i)=><Option key={keyOf(item)} item={item} total={votes.length}
+          index={i} active={active===i} focus={()=>choose(i,true)}/> )}
         {limit<items.length&&<button className="secondary full" onClick={()=>setLimit(limit+8)}>시간 더 보기</button>}
+        </div></div>
         {!items.length&&<div className="empty"><Icon name="CalendarRange" size={32}/>
           <h3>{votes.length?'이 조건에 맞는 시간이 없어요.':'첫 응답을 기다리고 있어요.'}</h3>
           <p>{votes.length?'다른 조건의 후보를 확인해 보세요.':'초대 링크를 공유하면 응답이 여기에 모여요.'}</p></div>}

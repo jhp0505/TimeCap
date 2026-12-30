@@ -7,67 +7,7 @@ const url = server.resolvedUrls.local[0]
 let browser
 try {
   browser = await chromium.launch({channel:'chrome',headless:true})
-  // One-off connectivity check in fresh contexts, with disposable anonymous users.
-  if(process.env.GITHUB_HEAD_REF==='feat/shared-recommendation-grid' && process.env.GITHUB_RUN_ATTEMPT==='1'){
-    const owner=await browser.newPage()
-    const phone=await browser.newPage({viewport:{width:375,height:820},isMobile:true,hasTouch:true})
-    for(const p of [owner,phone]) {
-      p.setDefaultTimeout(20000)
-      p.on('response',async r=>{
-        if(r.status()>=400 && r.url().includes('identitytoolkit.googleapis.com'))console.log('Auth',r.status(),(await r.json()).error?.message)
-      })
-    }
-    const click=(p,name)=>p.getByRole('button',{name,exact:true}).click()
-    let removed=false
-    try {
-      await owner.goto(url)
-      await owner.getByPlaceholder('예시) 와플 스터디').fill('TimeCap 연결 테스트')
-      await owner.locator('.days button:enabled').first().click()
-      await click(owner,'초대 링크 만들기')
-      const invite=await owner.getByLabel('TimeCap 모임 초대 링크').inputValue()
-      console.log('LIVE created')
-      await phone.goto(invite)
-      await phone.getByPlaceholder('이름 또는 닉네임').fill('테스트')
-      await click(phone,'전체 가능')
-      await click(phone,'응답 제출')
-      await phone.getByText('응답을 저장했어요').waitFor()
-      await owner.locator('.option').first().waitFor()
-      console.log('LIVE submit and listen passed')
-      await phone.reload()
-      await phone.locator('.slot').first().tap()
-      await click(phone,'응답 수정하기')
-      await phone.getByText('응답을 저장했어요').waitFor()
-      await owner.reload()
-      await owner.getByText('실시간 반영 중').waitFor()
-      await owner.locator('.option').first().getByText(/09:15/).first().waitFor()
-      console.log('LIVE edit and reload passed')
-    } finally {
-      for(const p of [owner,phone])console.log('LIVE alerts',await p.getByRole('alert').allTextContents())
-      await owner.goto(url+'#list')
-      await owner.getByRole('heading',{name:'내 모임',exact:true}).waitFor()
-      const remove=owner.getByLabel('TimeCap 연결 테스트 삭제')
-      if(await remove.count()){
-        owner.on('dialog',d=>d.accept())
-        await remove.click()
-        await remove.waitFor({state:'detached'})
-        removed=true
-        console.log('LIVE removed test room and response')
-      }
-      for(const page of [phone,owner])if(page.url().startsWith(url))await page.evaluate(async()=>{
-        const base='https://www.gstatic.com/firebasejs/13.5.1/firebase-'
-        const app=await import(base+'app.js')
-        if(!app.getApps().length)return
-        const sdk=await import(base+'auth.js')
-        const auth=sdk.getAuth()
-        await auth.authStateReady()
-        if(auth.currentUser?.isAnonymous)await sdk.deleteUser(auth.currentUser)
-      })
-      await owner.close()
-      await phone.close()
-    }
-    assert.ok(removed)
-  }
-  const host = await browser.newPage({viewport:{width:1366,height:900}})
+  const host = await browser.newPage({viewport:{width:1280,height:650}})
   const guest = await browser.newPage({viewport:{width:375,height:820},isMobile:true,hasTouch:true})
   const other = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
   const errors = []
@@ -80,6 +20,11 @@ try {
   }
   const click = (p,name) => p.getByRole('button',{name,exact:true}).click()
   const checkWidth = async p => assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  const checkHeight=async (p,screen)=>{
+    const overflow=await p.evaluate(()=>document.documentElement.scrollHeight-innerHeight)
+    console.log(screen+' overflow',overflow)
+    assert.ok(overflow<=1,screen+' must fit the laptop viewport')
+  }
   const checkWeekStart=async p=>{
     await p.locator('.weekly').waitFor()
     await p.evaluate(()=>document.fonts.ready)
@@ -100,6 +45,14 @@ try {
   const day=host.locator('.days button:enabled').first()
   await day.click()
   assert.ok(await createButton.isEnabled())
+  await host.keyboard.press('ArrowRight')
+  await host.getByRole('heading',{name:'내 모임',exact:true}).waitFor()
+  await click(host,'이전 메뉴')
+  await createButton.waitFor()
+  assert.ok(await createButton.isEnabled())
+  await host.getByPlaceholder('예시) 와플 스터디').focus()
+  await host.keyboard.press('ArrowLeft')
+  await createButton.waitFor()
   await day.click()
   assert.ok(await createButton.isDisabled())
   await host.getByText('달력에서 날짜를 선택해 주세요.').waitFor()
@@ -122,6 +75,7 @@ try {
   assert.equal(await host.locator('.slot[data-state="1"]').count(),4)
   await host.evaluate(()=>document.fonts.ready)
   await host.screenshot({path:'snapshots/week.png',fullPage:true})
+  await checkHeight(host,'week')
   await host.locator('.grid-scroll').evaluate(el=>el.scrollTop=el.scrollHeight)
   await drag(67,69)
   await click(host,'시간표 저장')
@@ -137,6 +91,7 @@ try {
     el.querySelector('span').getBoundingClientRect().width/el.clientWidth)
   assert.ok(fillRatio>0.98, 'selected date must fill its cell')
   await host.screenshot({path:'snapshots/create.png',fullPage:true})
+  await checkHeight(host,'create')
   await host.getByText('참석자 미리 등록').click()
   await host.getByLabel('참석자 별명').fill('한결, 지우')
   await click(host,'초대 링크 만들기')
@@ -183,10 +138,25 @@ try {
   await host.reload()
   await host.getByText('실시간 반영 중').waitFor()
   await host.getByText('2명 응답',{exact:true}).waitFor()
+  await host.goto(url+'#example')
+  await host.locator('.timeline').waitFor()
+  await host.screenshot({path:'snapshots/laptop.png',fullPage:true})
+  await checkHeight(host,'results')
+  await checkWidth(host)
   await guest.goto(url+'#example')
   await guest.locator('.option').first().waitFor()
   await guest.evaluate(()=>document.fonts.ready)
   await guest.screenshot({path:'snapshots/results.png',fullPage:true})
+  await checkWidth(guest)
+  assert.equal(await guest.locator('.chart-day button').count(),3)
+  await guest.locator('#option-1 h3 button').tap()
+  assert.equal(await guest.locator('.chart-day button[aria-pressed=true]').textContent(),'2')
+  await guest.locator('.chart-day button').filter({hasText:'3'}).tap()
+  assert.equal(await guest.locator('.current-option').getAttribute('id'),'option-2')
+  await guest.getByLabel('최소 길이').selectOption('8')
+  await guest.getByText('이 조건에 맞는 시간이 없어요.').waitFor()
+  assert.equal(await guest.locator('.timeline').count(),0)
+  await guest.getByLabel('최소 길이').selectOption('0')
   await click(guest,'2명 제외')
   await guest.getByText('15분 조정 가능').first().waitFor()
   await checkWidth(guest)

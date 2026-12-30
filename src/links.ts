@@ -25,7 +25,7 @@ export function readInvite(code: string): Meeting {
       !Array.isArray(m.names) || !m.names.every(cleanName) || m.names.length > maxPeople ||
       new Set(m.names).size !== m.names.length ||
       ![m.start,m.end,m.duration].every(Number.isInteger) || m.start < 0 || m.end > 96 ||
-      m.duration < 1 || m.duration > m.end-m.start) throw new Error('유효한 초대 링크인지 확인해 주세요.')
+      m.end <= m.start || m.duration < 0 || m.duration > m.end-m.start) throw new Error('유효한 초대 링크인지 확인해 주세요.')
   return m
 }
 
