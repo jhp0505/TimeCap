@@ -269,6 +269,29 @@ try {
   }
   const savedStates=()=>guest.locator('.multi-days .slot').evaluateAll(nodes=>nodes.map(n=>n.dataset.state).join(''))
   const initialStates=await savedStates()
+  await guest.evaluate(()=>{
+    window.touchTrace=[]
+    for(const type of ['touchstart','touchmove','touchend','touchcancel']){
+      document.addEventListener(type,e=>{
+        const t=e.changedTouches[0]
+        window.touchTrace.push([type,t.clientY,scrollY,e.target.dataset.index,document.elementFromPoint(t.clientX,t.clientY)?.dataset.index,e.cancelable,e.defaultPrevented])
+      })
+    }
+  })
+  try {
+    for(const state of ['1','0']){
+      await touch('touchStart',await center(0))
+      await guest.locator('.multi-days [data-index="0"][data-state="'+state+'"]').waitFor({timeout:2000})
+      for(const i of [1,2,3])await touch('touchMove',await center(i))
+      await touch('touchEnd')
+      assert.equal(await guest.evaluate(()=>scrollY),0,'drag should not pan the page')
+      await guest.locator('.multi-days [data-index="3"][data-state="'+state+'"]').waitFor({timeout:2000})
+      assert.equal((await savedStates()).slice(0,4),state.repeat(4))
+    }
+  } catch(err) {
+    console.log('touch trace',JSON.stringify(await guest.evaluate(()=>[scrollY,window.touchTrace])),(await savedStates()).slice(0,6))
+    throw err
+  }
   const swipe=await center(8)
   await touch('touchStart',swipe)
   for(let step=1;step<=6;step++){
@@ -277,7 +300,7 @@ try {
   }
   await touch('touchEnd')
   await guest.waitForFunction(()=>scrollY>50)
-  // Let momentum finish before starting a separate long-press gesture.
+  // Let momentum finish before checking the pinned controls.
   await guest.waitForFunction(async ()=>{
     const before=scrollY
     await new Promise(resolve=>setTimeout(resolve,100))
@@ -286,15 +309,6 @@ try {
   assert.equal(await savedStates(),initialStates,'page swipe must not edit slots')
   await guest.evaluate(()=>window.scrollTo(0,0))
   await guest.waitForFunction(()=>scrollY===0)
-  for(const state of ['1','0']){
-    await touch('touchStart',await center(0))
-    await guest.locator('.multi-days [data-index="0"][data-state="'+state+'"]').waitFor({timeout:2000})
-    for(const i of [1,2,3])await touch('touchMove',await center(i))
-    await touch('touchEnd')
-    assert.equal(await guest.evaluate(()=>scrollY),0,'drag should not pan the page')
-    await guest.locator('.multi-days [data-index="3"][data-state="'+state+'"]').waitFor({timeout:2000})
-    assert.equal((await savedStates()).slice(0,4),state.repeat(4))
-  }
   await cdp.detach()
   await guest.evaluate(()=>window.scrollTo(0,700))
   await checkPinned(guest,['.modes','.grid-head','.join-submit .primary','.scale-button'])
