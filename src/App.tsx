@@ -4,7 +4,7 @@ import {Heading, Icon, go, Modal} from './ui.tsx'
 import {dateText, example, lengthText} from './model.ts'
 import {getRoom, rooms, urlFor, invite} from './links.ts'
 import {Results, Remove} from './Results.tsx'
-import {Schedule, Participate} from './Slots.tsx'
+import {Schedule, Participate, scrollWeekToNine} from './Slots.tsx'
 import {cloud,lookup,message} from './sync.ts'
 import type {Meeting} from './model.ts'
 import Create from './Create.tsx'
@@ -87,7 +87,13 @@ function App() {
       <div className="nav-inner">
         <a href="#new" className="brand"><img src="./cap.svg" width="35" height="35" alt="∩"/>TimeCap</a>
         <nav>{[['new','모임 만들기'],['list','내 모임'],['week','내 시간표']].map(([id,label])=>
-          <a key={id} aria-current={id===nav?'page':undefined} href={'#'+id}>{label}</a>)}</nav>
+          <a key={id} aria-current={id===nav?'page':undefined} href={'#'+id} onClick={()=>{
+            if(id==='week' && hash==='week'){
+              const grid=document.querySelector<HTMLElement>('.editor .grid-scroll')
+              if(grid)scrollWeekToNine(grid)
+              window.scrollTo(0,0)
+            }
+          }}>{label}</a>)}</nav>
         <button className="guide" onClick={()=>setGuide(true)}><Icon name="CircleHelp" size={18}/>사용 방법</button>
       </div>
     </header>

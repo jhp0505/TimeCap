@@ -1,10 +1,15 @@
 import React, {useRef, useState} from 'react'
-import {clock, dateText, empty, emptyWeek, fromWeek, lengthText, range, weekdays} from './model.ts'
+import {clock, dateText, empty, emptyWeek, fromWeek, lengthText, range, weekdays, perDay, weekStart, weekEnd, calendarSlot} from './model.ts'
 import type {Meeting, Vote} from './model.ts'
 import {getRoom, randomId, save} from './links.ts'
 import {go, Heading, Icon, Modal} from './ui.tsx'
 import {cloud,message,submit as sendVote} from './sync.ts'
 import {ImportWeek} from './ImportWeek.tsx'
+
+export function scrollWeekToNine(el:HTMLElement) {
+  const row=el.querySelector<HTMLElement>('.grid-time')
+  if(row) el.scrollTop=(9*4-weekStart)*row.offsetHeight
+}
 
 type GridProps = {
   labels:string[], start:number, end:number, value:string, onChange:(value:string)=>void,
@@ -24,15 +29,18 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
   const visible=labels.slice(first,first+count)
   const drag=useRef<{start:number,target:string,slots:string[],col:number} | null>(null)
   const height=end-start
+  const storageIndex=(i:number)=>week?calendarSlot(i):i
   function apply(i:number) {
     const state=drag.current
     if(!state || Math.floor(i/height)!==state.col) return
     const updated=state.slots.slice()
-    updated.fill(state.target,Math.min(state.start,i),Math.max(state.start,i)+1)
+    for(let k=Math.min(state.start,i);k<=Math.max(state.start,i);k++){
+      updated[storageIndex(k)]=state.target
+    }
     onChange(updated.join(''))
   }
   function begin(i:number) {
-    drag.current={start:i,slots:value.split(''),col:Math.floor(i/height),target:value[i]===paint?'0':paint}
+    drag.current={start:i,slots:value.split(''),col:Math.floor(i/height),target:value[storageIndex(i)]===paint?'0':paint}
     apply(i)
   }
   const labelsForState=week?['비어 있음','고정 일정']:['어려움','가능','조정 가능']
@@ -43,17 +51,19 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
       <button className="icon" disabled={first+count>=labels.length} onClick={()=>setPage(first/count+1)} aria-label="뒤 날짜"><Icon name="ChevronRight"/></button>
     </div>}
     <div className="grid-scroll" key={first} ref={el=>{if(week&&el&&!el.dataset.ready){
-      el.dataset.ready='1';el.scrollTop=32*(el.querySelector('.grid-time')?.clientHeight||26)
+      el.dataset.ready='1';scrollWeekToNine(el)
     }}}>
       <div className={'slot-grid'+(week?' weekly':'')} style={{gridTemplateColumns:'58px repeat('+visible.length+', minmax(0,1fr))'}}>
         <div className="grid-head">시간</div>
         {visible.map(d=><div key={d} className="grid-head">{d}</div>)}
         {range(height).map(j=><React.Fragment key={j}>
-          <div className={'grid-time'+((start+j)%4===0?' hour':'')}>{clock(start+j)}</div>
+          <div className={'grid-time'+((start+j)%4===0?' hour':'')}>{week&&start+j===perDay&&<small>다음 날</small>}{clock((start+j)%perDay)}</div>
           {visible.map((label,k)=>{
             const i=(first+k)*height+j
-            return <button key={i} data-index={i} data-state={value[i]} className={'slot'+((start+j)%4===0?' hour':'')}
-              aria-label={label+' '+clock(start+j)+' '+labelsForState[Number(value[i])]}
+            const slot=value[storageIndex(i)]
+            const time=(week&&start+j>=perDay?'다음 날 ':'')+clock((start+j)%perDay)
+            return <button key={i} data-index={i} data-state={slot} aria-pressed={slot!=='0'} className={'slot'+((start+j)%4===0?' hour':'')}
+              aria-label={label+' '+time+' '+labelsForState[Number(slot)]}
               onPointerDown={e=>{if(e.button===0){e.currentTarget.setPointerCapture(e.pointerId);begin(i)}}}
               onPointerMove={e=>{
                 if(!drag.current) return
@@ -65,6 +75,7 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
             />
           })}
         </React.Fragment>)}
+        {week&&<div className="grid-end">02:00</div>}
       </div>
     </div>
   </>
@@ -97,11 +108,11 @@ export function Schedule() {
       <div className="row between wrap"><h2>고정 일정 <span className="count">{lengthText(week.split('1').length-1)||'0분'}</span></h2>
         <div className="row">
           {old&&<button className="quiet" onClick={()=>{update(old);setOld('')}}>되돌리기</button>}
-          <button className="quiet" onClick={()=>replace(emptyWeek())}><Icon name="RotateCcw" size={15}/>초기화</button>
+          {week.includes('1')&&<button className="quiet" onClick={()=>replace(emptyWeek())}>일정 모두 지우기</button>}
         </div>
       </div>
-      <p>탭하거나 위아래로 드래그하세요. 왼쪽 시간 눈금을 밀어 스크롤할 수 있어요.</p>
-      <Grid labels={Array.from(weekdays)} start={0} end={96} paint="1" value={week} onChange={update} week/>
+      <p>07:00–다음 날 02:00 · 탭하거나 드래그해 선택하세요. 왼쪽 시간 눈금에서 스크롤할 수 있어요.</p>
+      <Grid labels={Array.from(weekdays)} start={weekStart} end={weekEnd} paint="1" value={week} onChange={update} week/>
       <div className="bottom row between wrap">
         <span className="muted row"><Icon name="LockKeyhole" size={15}/>이 브라우저에만 저장돼요.</span>
         <button className="primary" onClick={()=>{
@@ -165,7 +176,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
         <div className="row wrap">
           {weekly.includes('1')&&<button className="quiet" onClick={()=>setValue(fromWeek(m,weekly))}>내 시간표 적용</button>}
           <button className="quiet" onClick={()=>setValue('1'.repeat(value.length))}>전체 가능</button>
-          <button className="quiet" onClick={()=>setValue(empty(m))}>초기화</button>
+          <button className="quiet" onClick={()=>setValue(empty(m))}>선택 해제</button>
         </div>
       </div>
       {!!weekly.includes('1')&&!mine&&<p className="applied"><Icon name="CalendarCheck" size={16}/>저장한 고정 일정을 뺀 빈 시간을 미리 선택했어요.</p>}

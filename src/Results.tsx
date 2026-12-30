@@ -11,7 +11,7 @@ function Option({item,total}:{item:Candidate,total:number}) {
   return <article className="option">
     <div className="row between wrap">
       <h3>{when}</h3>
-      <span className={'badge'+(all?' green':'')}>{all?'전원 가능':item.available+' / '+total+'명 가능'}</span>
+      <span className={'badge'+(all?' unanimous':'')}>{all?'전원 가능':item.available+' / '+total+'명 가능'}</span>
     </div>
     <div className="attendance" aria-hidden="true">
       <i style={{flex:item.available}}/><i style={{flex:item.changes.length}}/><i style={{flex:item.missed.length}}/>

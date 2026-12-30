@@ -48,7 +48,7 @@ export function ImportWeek({apply,close}:{apply:(week:string)=>void,close:()=>vo
       <input type="file" accept="image/png,image/jpeg,image/webp,.json" onChange={e=>{read(e.target.files?.[0]);e.target.value=''}}/>
     </label>
     {image&&!week&&<>
-      <p>시간과 요일 글자를 빼고 <b>수업 격자 전체</b>에 청록색 모서리 두 개를 맞춰 주세요. 첫 열은 월요일입니다.</p>
+      <p>시간과 요일 글자를 빼고 <b>수업 격자 전체</b>에 파란색 모서리 두 개를 맞춰 주세요. 첫 열은 월요일입니다.</p>
       <div className="crop">
         <div className="crop-image" onPointerMove={e=>{
           const k=dragging.current
