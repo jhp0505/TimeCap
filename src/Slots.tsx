@@ -29,11 +29,41 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
   const first=Math.min(page,Math.floor((labels.length-1)/count))*count
   const visible=labels.slice(first,first+count)
   const drag=useRef<{start:number,target:string,slots:string[],col:number} | null>(null)
+  const readout=useRef<HTMLSpanElement>(null)
+  const scroller=useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(()=>{
+    const box=scroller.current
+    if(!week||!box)return
+    const row=box.querySelector<HTMLElement>('.grid-time')
+    if(!row)return
+    scrollWeekToNine(box)
+    // Keep the first visible time when the grid changes scale or the window is resized.
+    let previous=row.getBoundingClientRect().height
+    const observer=new ResizeObserver(()=>{
+      const next=row.getBoundingClientRect().height
+      const nine=(9*4-weekStart)*next
+      if(next && previous && next!==previous && Math.abs(box.scrollTop-nine)>1){
+        box.scrollTop=Math.round(box.scrollTop/previous)*next
+      }
+      previous=next
+    })
+    observer.observe(row)
+    return ()=>observer.disconnect()
+  },[first,week])
   const height=end-start
+  const single=!week&&labels.length===1
+  function preview(a:number,b=a) {
+    const el=readout.current
+    if(!el)return
+    const from=start+Math.min(a,b)%height,to=start+Math.max(a,b)%height+1
+    const day=single?'':labels[Math.floor(a/height)]+(week?'요일 ':' ')
+    el.textContent=day+(from>=perDay?'다음 날 ':'')+clock(from%perDay)+'–'+clock(week?to%perDay:to)
+  }
   const storageIndex=(i:number)=>week?calendarSlot(i):i
   function apply(i:number) {
     const state=drag.current
     if(!state || Math.floor(i/height)!==state.col) return
+    preview(state.start,i)
     const updated=state.slots.slice()
     for(let k=Math.min(state.start,i);k<=Math.max(state.start,i);k++){
       updated[storageIndex(k)]=state.target
@@ -45,36 +75,51 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
     apply(i)
   }
   const labelsForState=week?['비어 있음','고정 일정']:['어려움','가능','조정 가능']
+  function slotButton(label:string,k:number,j:number) {
+    const i=(first+k)*height+j
+    const slot=value[storageIndex(i)]
+    const time=(week&&start+j>=perDay?'다음 날 ':'')+clock((start+j)%perDay)
+    return <button key={i} data-index={i} data-state={slot} aria-pressed={slot!=='0'} className={'slot'+((start+j)%4===0?' hour':(start+j)%4===2?' half':'')}
+      aria-label={label+' '+time+' '+labelsForState[Number(slot)]}
+      onFocus={e=>{if(!drag.current&&e.currentTarget.matches(':focus-visible'))preview(i)}}
+      onPointerDown={e=>{if(e.button===0){e.currentTarget.setPointerCapture(e.pointerId);begin(i)}}}
+      onPointerMove={e=>{
+        if(!drag.current){
+          if(e.pointerType==='mouse')preview(i)
+          return
+        }
+        const target=document.elementFromPoint(e.clientX,e.clientY) as HTMLElement|null
+        if(target?.dataset.index) apply(Number(target.dataset.index))
+      }}
+      onLostPointerCapture={()=>{drag.current=null}}
+      onClick={e=>{if(!e.detail){begin(i);drag.current=null}}}
+    >{single?time:null}</button>
+  }
+  if(single){
+    const rows=Math.ceil(end/4)-Math.floor(start/4)
+    return <div className="single-day">
+      <div className="row between week-hint"><b>후보 {clock(start)}–{clock(end)}</b><span ref={readout}/></div>
+      <div className="slot-grid single-hours" style={{'--rows':rows} as React.CSSProperties}>
+        {range(start%4).map(n=><i key={'gap'+n}/>)}
+        {range(height).map(j=>slotButton(labels[0],0,j))}
+      </div>
+    </div>
+  }
   return <>
+    {week&&<div className="week-hint"><span ref={readout}>07:00–다음 날 02:00</span><span>15분 단위로 드래그해 선택하세요.</span></div>}
+    {!week&&<div className="week-hint"><span ref={readout}>{clock(start)}–{clock(end)}</span><span>15분 단위</span></div>}
     {labels.length>count&&<div className="row between pager">
       <button className="icon" disabled={!first} onClick={()=>setPage(first/count-1)} aria-label="앞 날짜"><Icon name="ChevronLeft"/></button>
       {first+1}–{first+visible.length} / {labels.length}
       <button className="icon" disabled={first+count>=labels.length} onClick={()=>setPage(first/count+1)} aria-label="뒤 날짜"><Icon name="ChevronRight"/></button>
     </div>}
-    <div className="grid-scroll" key={first} ref={el=>{if(week&&el&&!el.dataset.ready){
-      el.dataset.ready='1';scrollWeekToNine(el)
-    }}}>
-      <div className={'slot-grid'+(week?' weekly':'')} style={{gridTemplateColumns:'58px repeat('+visible.length+', minmax(0,1fr))'}}>
+    <div className="grid-scroll" key={first} ref={scroller} style={week?undefined:{'--steps':height} as React.CSSProperties}>
+      <div className={'slot-grid'+(week?' weekly':' multi-days')} style={{gridTemplateColumns:'58px repeat('+visible.length+', minmax(0,1fr))'}}>
         <div className="grid-head">시간</div>
         {visible.map(d=><div key={d} className="grid-head">{d}</div>)}
         {range(height).map(j=><React.Fragment key={j}>
-          <div className={'grid-time'+((start+j)%4===0?' hour':'')}>{week&&start+j===perDay&&<small>다음 날</small>}{clock((start+j)%perDay)}</div>
-          {visible.map((label,k)=>{
-            const i=(first+k)*height+j
-            const slot=value[storageIndex(i)]
-            const time=(week&&start+j>=perDay?'다음 날 ':'')+clock((start+j)%perDay)
-            return <button key={i} data-index={i} data-state={slot} aria-pressed={slot!=='0'} className={'slot'+((start+j)%4===0?' hour':'')}
-              aria-label={label+' '+time+' '+labelsForState[Number(slot)]}
-              onPointerDown={e=>{if(e.button===0){e.currentTarget.setPointerCapture(e.pointerId);begin(i)}}}
-              onPointerMove={e=>{
-                if(!drag.current) return
-                const target=document.elementFromPoint(e.clientX,e.clientY) as HTMLElement|null
-                if(target?.dataset.index) apply(Number(target.dataset.index))
-              }}
-              onLostPointerCapture={()=>{drag.current=null}}
-              onClick={e=>{if(!e.detail){begin(i);drag.current=null}}}
-            />
-          })}
+          <div className={'grid-time'+((start+j)%4===0?' hour':(start+j)%4===2?' half':'')}>{week&&start+j===perDay&&<small>다음 날</small>}{clock((start+j)%perDay)}</div>
+          {visible.map((label,k)=>slotButton(label,k,j))}
         </React.Fragment>)}
         {week&&<div className="grid-end">02:00</div>}
       </div>
@@ -88,6 +133,7 @@ function savedWeek() {
 
 export function Schedule() {
   const [week,setWeek]=useState(savedWeek)
+  const [expanded,setExpanded]=useState(false)
   const [show,setShow]=useState(false)
   const [saved,setSaved]=useState(false)
   const [error,setError]=useState('')
@@ -105,14 +151,16 @@ export function Schedule() {
     <Heading title="내 시간표" sub="매주 반복되는 수업과 일정을 표시해 두면 응답할 때 자동으로 제외해요.">
       <button className="secondary" onClick={()=>setShow(true)}><Icon name="ImageUp"/>SNUTT 가져오기</button>
     </Heading>
-    <section className="panel editor">
+    <section className={'panel editor week-editor'+(expanded?' expanded':'')}>
       <div className="row between wrap"><h2>고정 일정 <span className="count">{lengthText(week.split('1').length-1)||'0분'}</span></h2>
         <div className="row">
+          <button className="quiet scale-button" aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>
+            <span aria-hidden>{expanded?'−':'+'}</span>{expanded?'한눈에 보기':'확대'}
+          </button>
           {old&&<button className="quiet" onClick={()=>{update(old);setOld('')}}>되돌리기</button>}
           {week.includes('1')&&<button className="quiet" onClick={()=>replace(emptyWeek())}>일정 모두 지우기</button>}
         </div>
       </div>
-      <p>07:00–다음 날 02:00 · 탭하거나 드래그해 선택하세요. 왼쪽 시간 눈금에서 스크롤할 수 있어요.</p>
       <Grid labels={Array.from(weekdays)} start={weekStart} end={weekEnd} paint="1" value={week} onChange={update} week/>
       <div className="bottom row between wrap">
         <span className="muted row"><Icon name="LockKeyhole" size={15}/>이 브라우저에만 저장돼요.</span>
@@ -134,6 +182,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
   const [name,setName]=useState(mine?.name||(!m.names.length?localStorage.getItem('timecap.name'):'')||'')
   const [value,setValue]=useState(mine?.slots??(weekly.includes('1')?fromWeek(m,weekly):empty(m)))
   const [paint,setPaint]=useState('1')
+  const [expanded,setExpanded]=useState(false)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [sent,setSent]=useState(false)
@@ -163,30 +212,42 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
     <div className="row"><button className="secondary" onClick={()=>setSent(false)}>내 응답 수정</button>
     <button className="primary" onClick={()=>go('list')}>내 모임으로</button></div>
   </section>
+  const oneDay=m.dates.length===1
+  const available=lengthText(value.split('1').length-1)||'0분'
+  const flexible=lengthText(value.split('2').length-1)
   return <>
-    <Heading title={m.title} sub={(m.duration?lengthText(m.duration)+' 모임  /  ':'')+m.dates.length+'일 중 선택  /  한국 시간'}/>
-    <section className="panel editor">
-      {m.names.length?<div className="name-choices row wrap">{m.names.map(n=><button key={n} aria-pressed={name===n}
-        disabled={!!mine&&mine.name!==n} onClick={()=>setName(n)}>{n}</button>)}</div>:
-        <label className="name">참여 이름<input readOnly={!!mine} placeholder="이름 또는 닉네임" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></label>}
-      <div className="row between wrap tools">
+    <section className={'join-layout'+(oneDay?' one-day':'')+(expanded?' expanded':'')}>
+      <div className="join-info">
+        <Heading title={m.title} sub={(m.duration?lengthText(m.duration)+' 모임 · ':'')+(oneDay?dateText(m.dates[0]):'후보 날짜 '+m.dates.length+'일')+' · 한국 시간'}/>
+        {m.names.length?<div className="name-choices row wrap">{m.names.map(n=><button key={n} aria-pressed={name===n}
+          disabled={!!mine&&mine.name!==n} onClick={()=>setName(n)}>{n}</button>)}</div>:
+          <label className="name">참여 이름<input readOnly={!!mine} placeholder="이름 또는 닉네임" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></label>}
         <div className="row modes">{['가능','조정 가능','어려움'].map((label,i)=>{
           const state=String((i+1)%3)
           return <button key={state} data-mode={state} aria-label={label} aria-pressed={paint===state} onClick={()=>setPaint(state)}><i aria-hidden="true"/>{label}</button>
         })}</div>
-        <div className="row wrap">
+        <div className="row wrap shortcuts">
           {weekly.includes('1')&&<button className="quiet" onClick={()=>setValue(fromWeek(m,weekly))}>내 시간표 적용</button>}
           <button className="quiet" onClick={()=>setValue('1'.repeat(value.length))}>전체 가능</button>
           <button className="quiet" onClick={()=>setValue(empty(m))}>선택 해제</button>
         </div>
+        {weekly.includes('1')&&!mine&&value===fromWeek(m,weekly)&&<p className="applied">저장한 고정 일정을 제외했어요.</p>}
       </div>
-      {!!weekly.includes('1')&&!mine&&<p className="applied"><Icon name="CalendarCheck" size={16}/>저장한 고정 일정을 뺀 빈 시간을 미리 선택했어요.</p>}
-      <p>15분 단위로 탭하거나 위아래로 드래그하세요. 왼쪽 시간 눈금에서 스크롤할 수 있어요.</p>
-      <Grid labels={m.dates.map(dateText)} start={m.start} end={m.end} value={value} onChange={setValue} paint={paint}/>
-      {error&&<p role="alert">{error}</p>}
-      <div className="bottom row between wrap">
-        <span className="muted">제출한 시간만 주최자에게 전달돼요.</span>
+      <div className="join-times">
+        <div className="row between">
+          <h2>시간 선택</h2>
+          {oneDay?<p>한 칸에 15분 · 드래그로 연속 선택</p>:
+            <button className="quiet scale-button" aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>
+              <span aria-hidden>{expanded?'−':'+'}</span>{expanded?'한눈에 보기':'확대'}
+            </button>}
+        </div>
+        <Grid labels={m.dates.map(dateText)} start={m.start} end={m.end} value={value} onChange={setValue} paint={paint}/>
+      </div>
+      <div className="join-submit">
+        {error&&<p role="alert">{error}</p>}
+        <div className="totals"><b>가능 {available}</b>{flexible&&<span>조정 가능 {flexible}</span>}</div>
         <button className="primary" disabled={busy} onClick={submit}><Icon name="Send" size={17}/>{busy?'저장 중…':mine?'응답 수정하기':'응답 제출'}</button>
+        <p>제출한 시간만 주최자에게 전달돼요.</p>
       </div>
     </section>
     {confirm&&<Modal title="가능한 시간이 없나요?" close={()=>setConfirm(false)}>

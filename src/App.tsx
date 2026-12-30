@@ -106,7 +106,7 @@ function App() {
   return <>
     <header>
       <div className="nav-inner">
-        <a href="#new" className="brand"><img src="./timecap.svg" width="165" height="33" alt="TimeCap"/></a>
+        <a href="#new" className="brand"><img src="./timecap.svg" width="140" height="31" alt="TimeCap"/></a>
         <nav aria-label="주 메뉴">
           <button className="nav-arrow" aria-label="이전 메뉴" onClick={()=>move(-1)}><Icon name="ChevronLeft" size={17}/></button>
           {tabs.map(([id,label])=>
@@ -122,7 +122,7 @@ function App() {
         <button className="guide" onClick={()=>setGuide(true)}><Icon name="CircleHelp" size={18}/>사용 방법</button>
       </div>
     </header>
-    <main>{primary?<React.Fragment>
+    <main data-view={hash.split('/')[0]}>{primary?<React.Fragment>
       <div hidden={hash!=='new'}><Create/></div>
       {hash==='list'&&<History refresh={refresh}/>}
       <div hidden={hash!=='week'}><Schedule/></div>
