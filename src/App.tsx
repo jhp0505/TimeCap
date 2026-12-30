@@ -106,7 +106,7 @@ function App() {
   return <>
     <header>
       <div className="nav-inner">
-        <a href="#new" className="brand"><img src="./timecap.svg" width="140" height="31" alt="TimeCap"/></a>
+        <a href="#new" className="brand"><span className="wordmark"><img src="./snutime.webp" width="1344" height="756" alt="SnuTIme"/></span></a>
         <nav aria-label="주 메뉴">
           <button className="nav-arrow" aria-label="이전 메뉴" onClick={()=>move(-1)}><Icon name="ChevronLeft" size={17}/></button>
           {tabs.map(([id,label])=>
@@ -127,7 +127,7 @@ function App() {
       {hash==='list'&&<History refresh={refresh}/>}
       <div hidden={hash!=='week'}><Schedule/></div>
     </React.Fragment>:<Screen key={hash} hash={hash} refresh={refresh}/>}</main>
-    {guide&&<Modal title="TimeCap 사용 방법" close={()=>setGuide(false)}>
+    {guide&&<Modal title="SnuTIme 사용 방법" close={()=>setGuide(false)}>
       <div><h3>모임을 만들 때</h3><p>후보 날짜와 시간대를 정하고, 초대 링크를 카톡에 붙여넣으세요. 링크를 받은 사람이 모임 이름과 등록된 별명을 볼 수 있어요.</p></div>
       <div><h3>초대를 받았을 때</h3><p>이름과 시간을 고른 뒤 응답 제출을 누르면 끝이에요. 같은 브라우저에서 다시 열어 수정할 수 있어요. 직접 조정할 수 있는 시간만 ‘조정 가능’으로 표시하세요.</p></div>
       <div><h3>응답을 모을 때</h3><p>모임을 만든 브라우저의 내 모임에서 결과를 열면 새 응답이 자동으로 반영돼요. 추천을 누르면 시간표에서 해당 구간을 볼 수 있어요. 필요하면 최소 길이를 선택하세요.</p></div>

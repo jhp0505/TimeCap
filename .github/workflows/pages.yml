@@ -1,4 +1,4 @@
-name: TimeCap
+name: SnuTIme
 on:
   push:
     branches: [main]
@@ -65,12 +65,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git rm -r --ignore-unmatch -- assets src react.js react-dom.js
+          git rm -r --ignore-unmatch -- assets src react.js react-dom.js timecap.svg
           cp -R "$RUNNER_TEMP/web/." .
           touch .nojekyll
           git add -- .
           if ! git diff --cached --quiet; then
-            git commit -m "deploy: TimeCap ${GITHUB_SHA}"
+            git commit -m "deploy: SnuTIme ${GITHUB_SHA}"
             git push origin HEAD:gh-pages
           fi
       - name: Request Pages build for the published revision
