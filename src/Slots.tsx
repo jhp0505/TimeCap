@@ -1,8 +1,9 @@
 import React, {useRef, useState} from 'react'
 import {clock, dateText, empty, emptyWeek, fromWeek, lengthText, range, weekdays} from './model.ts'
 import type {Meeting, Vote} from './model.ts'
-import {getRoom, merge, randomId, save, seal, urlFor} from './links.ts'
-import {go, Heading, Icon, Modal, Share} from './ui.tsx'
+import {getRoom, randomId, save} from './links.ts'
+import {go, Heading, Icon, Modal} from './ui.tsx'
+import {cloud,message,submit as sendVote} from './sync.ts'
 import {ImportWeek} from './ImportWeek.tsx'
 
 type GridProps = {
@@ -123,7 +124,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
   const [paint,setPaint]=useState('1')
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
-  const [reply,setReply]=useState('')
+  const [sent,setSent]=useState(false)
   const [confirm,setConfirm]=useState(false)
   async function submit() {
     const clean=name.trim()
@@ -135,24 +136,27 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
       const room=getRoom(m.id)??{meeting:m,votes:[]}
       if (JSON.stringify(room.meeting)!==JSON.stringify(m)) throw new Error('기존 모임과 다른 정보가 담긴 링크예요.')
       const vote:Vote={name:clean,slots:value,id:room.mine?.id||randomId(),version:(room.mine?.version??0)+1}
-      if (room.key) {
-        save({...merge(room,vote),mine:vote})
-        go('room/'+m.id)
-      } else {
-        const hash=await seal(m,vote)
-        save({...room,mine:vote,reply:hash})
-        setReply(urlFor(hash))
-      }
+      await sendVote(m,vote,await cloud())
+      const current=getRoom(m.id)??room
+      save({...current,mine:vote})
+      if(room.key) go('room/'+m.id)
+      else setSent(true)
       localStorage.setItem('timecap.name',clean)
-    } catch(e) { setError(e instanceof Error?e.message:'응답을 저장할 수 없어요.') }
+    } catch(e) { setError(message(e)) }
     finally { setBusy(false);setConfirm(false) }
   }
+  if(sent)return <section className="panel empty">
+    <Icon name="CheckCircle2" size={42}/><h2>응답을 저장했어요</h2>
+    <p>{m.title} 모임에 반영됐어요. 같은 링크에서 다시 수정할 수 있어요.</p>
+    <div className="row"><button className="secondary" onClick={()=>setSent(false)}>내 응답 수정</button>
+    <button className="primary" onClick={()=>go('list')}>내 모임으로</button></div>
+  </section>
   return <>
     <Heading title={m.title} sub={lengthText(m.duration)+' 모임  /  '+m.dates.length+'일 중 선택  /  한국 시간'}/>
     <section className="panel editor">
       {m.names.length?<div className="name-choices row wrap">{m.names.map(n=><button key={n} aria-pressed={name===n}
         disabled={!!mine&&mine.name!==n} onClick={()=>setName(n)}>{n}</button>)}</div>:
-        <label className="name">참여 이름<input placeholder="이름 또는 닉네임" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></label>}
+        <label className="name">참여 이름<input readOnly={!!mine} placeholder="이름 또는 닉네임" maxLength={16} value={name} onChange={e=>setName(e.target.value)}/></label>}
       <div className="row between wrap tools">
         <div className="row modes">{['가능','조정 가능','어려움'].map((label,i)=>{
           const state=String((i+1)%3)
@@ -169,14 +173,12 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
       <Grid labels={m.dates.map(dateText)} start={m.start} end={m.end} value={value} onChange={setValue} paint={paint}/>
       {error&&<p role="alert">{error}</p>}
       <div className="bottom row between wrap">
-        <span className="muted">{local?.key?'내 응답을 결과에 바로 반영해요.':'링크를 만들어 주최자에게 보내면 응답이 전달돼요.'}</span>
-        <button className="primary" disabled={busy} onClick={submit}><Icon name="Send" size={17}/>{local?.key?'응답 제출':'응답 링크 만들기'}</button>
+        <span className="muted">제출한 시간만 주최자에게 전달돼요.</span>
+        <button className="primary" disabled={busy} onClick={submit}><Icon name="Send" size={17}/>{busy?'저장 중…':mine?'응답 수정하기':'응답 제출'}</button>
       </div>
     </section>
     {confirm&&<Modal title="가능한 시간이 없나요?" close={()=>setConfirm(false)}>
       <p>모든 시간에 참석하기 어렵다고 응답합니다.</p>
       <button className="primary full" disabled={busy} onClick={submit}>모두 어려움으로 응답</button></Modal>}
-    {reply&&<Modal title="응답 링크를 보내 주세요" close={()=>setReply('')}><Share url={reply} reply/>
-      <button className="quiet" onClick={()=>go('list')}>내 모임으로 이동<Icon name="ChevronRight"/></button></Modal>}
   </>
 }

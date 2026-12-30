@@ -10,7 +10,8 @@ const idPattern = /^[a-zA-Z0-9_-]{16}$/
 const box = {name:'ECDH', namedCurve:'P-256'}
 export const randomId = () => encode(crypto.getRandomValues(new Uint8Array(12)).buffer)
 export const urlFor = (hash: string) => location.href.split('#')[0] + '#' + hash
-export const invite = (m: Meeting) => urlFor('join/' + encode(str(m).buffer))
+export const encodeMeeting = (m: Meeting) => encode(str(m).buffer)
+export const invite = (m: Meeting) => urlFor('join/' + m.id)
 
 export function readInvite(code: string): Meeting {
   if (code.length > 4096) throw new Error('초대 주소가 너무 길어요.')
@@ -57,7 +58,7 @@ export async function seal(m: Meeting, vote: Vote) {
 export async function openReply(room: Room, hash: string): Promise<Vote> {
   const [kind,id,pub,nonce,encrypted] = hash.split('/')
   if (!room.key || kind !== 'reply' || room.meeting.id !== id || hash.length > 2500) {
-    throw new Error('모임을 만든 브라우저에서 응답 링크를 열어 주세요.')
+    throw new Error('모임을 만든 브라우저에서 결과를 확인해 주세요.')
   }
   const key = await sharedKey(await crypto.subtle.importKey('jwk',room.key,box,false,['deriveKey']),pub)
   const bytes = await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(nonce),additionalData:str(room.meeting)},key,decode(encrypted))
@@ -73,15 +74,7 @@ export async function openReply(room: Room, hash: string): Promise<Vote> {
   return {id:vote.id, name:vote.name, slots, version:vote.version}
 }
 
-export function merge(room: Room, vote: Vote) {
-  const previous = room.votes.find(v => v.id === vote.id)
-  if (previous && previous.version >= vote.version) throw new Error('이미 반영한 응답이거나 이전 버전이에요.')
-  if (room.votes.some(v => v.name === vote.name && v.id !== vote.id)) throw new Error('이미 같은 이름의 응답이 있어요. 기존 응답을 확인해 주세요.')
-  if (!previous && room.votes.length >= maxPeople) throw new Error('모임당 최대 30명까지 응답할 수 있어요.')
-  return {...room,votes:[...room.votes.filter(v => v.id !== vote.id), vote]}
-}
-
-const prefix = 'timecap.room.'
+const prefix = 'timecap.cloud.'
 export function getRoom(id: string): Room | null {
   if (!idPattern.test(id)) return null
   return JSON.parse(localStorage.getItem(prefix + id) ?? 'null')
@@ -96,30 +89,4 @@ export function rooms(): Room[] {
   return Object.keys(localStorage).filter(key => key.startsWith(prefix))
     .map(k => getRoom(k.slice(prefix.length))!).filter(Boolean)
     .sort((a,b) => b.meeting.dates[0].localeCompare(a.meeting.dates[0]))
-}
-
-// Accept a block copied from a group chat. Keep each import atomic and scoped to one poll.
-export async function collectReplies(text: string, load = getRoom, expectedId?: string) {
-  if (text.length > 120000) throw new Error('한 번에 최대 30개의 응답 링크를 붙여넣어 주세요.')
-  const hashes = [...new Set(Array.from(text.matchAll(/#(reply\/[\w-]+\/[\w-]+\/[\w-]+\/[\w-]+)/g), m=>m[1]))]
-  if (!hashes.length) throw new Error('응답 링크 전체를 붙여넣어 주세요.')
-  if (hashes.length > maxPeople) throw new Error('응답을 30개까지 한꺼번에 가져올 수 있어요.')
-  const id=hashes[0].split('/')[1]
-  if ((expectedId && id !== expectedId) || hashes.some(h=>h.split('/')[1]!==id))
-    throw new Error('같은 모임의 응답 링크만 함께 가져올 수 있어요.')
-  const room=load(id)
-  if (!room?.key) throw new Error('모임을 만든 브라우저에서 열어 주세요. 카톡에서 열었다면 원래 브라우저의 ‘응답 가져오기’에 주소를 붙여넣으세요.')
-  const votes=await Promise.all(hashes.map(h=>openReply(room,h)))
-    .catch(()=>{throw new Error('읽을 수 없는 응답이 있어요. 링크 전체를 복사했는지 확인해 주세요.')})
-  const latest=load(id)
-  if (!latest?.key) throw new Error('모임을 찾지 못했어요.')
-  let result=latest
-  const added:string[]=[]
-  for (const vote of votes.sort((a,b)=>b.version-a.version)) {
-    if(result.votes.some(v=>v.id===vote.id && v.version>=vote.version)) continue
-    result=merge(result,vote)
-    added.push(vote.name)
-  }
-  if (!added.length) throw new Error('이미 반영한 응답이거나 이전 버전이에요.')
-  return {result,added}
 }

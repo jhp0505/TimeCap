@@ -1,6 +1,7 @@
 import React, {useState} from 'react'
 import {asDate, range, iso, today, addDays, dayIndex, dateText, maxDates, lengthText, maxPeople} from './model.ts'
-import {newRoom, save} from './links.ts'
+import {cloud, publish, message} from './sync.ts'
+import {newRoom, save, erase} from './links.ts'
 import {Icon, Heading, go, TimeSelect} from './ui.tsx'
 
 function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>void}) {
@@ -78,11 +79,14 @@ export default function Create() {
     setBusy(true)
     try {
       const room=await newRoom({title:title.trim()||'새 모임',dates,duration,start,end,names})
+      const service=await cloud()
       save(room)
+      try {await publish(room.meeting,service)}
+      catch(e) {erase(room.meeting.id);throw e}
       go('room/'+room.meeting.id)
-    } catch {
+    } catch (e) {
       setBusy(false)
-      setError('HTTPS 연결과 브라우저의 저장 공간을 확인해 주세요.')
+      setError(message(e))
     }
   }
   return <>

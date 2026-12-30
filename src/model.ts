@@ -44,7 +44,6 @@ export interface Room {
   key?: JsonWebKey
   votes: Vote[]
   mine?: Vote
-  reply?: string
 }
 export const empty = (m: Poll) => '0'.repeat((m.end - m.start) * m.dates.length)
 export function fromWeek(m: Poll, week: string) {

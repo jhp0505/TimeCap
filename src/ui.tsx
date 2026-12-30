@@ -63,13 +63,13 @@ export function Copy({text, label='복사', className='secondary'}:{text:string,
   return <button className={className} onClick={copy}><Icon name={copied?'Check':'Copy'} size={17}/>{copied?'복사 완료':label}</button>
 }
 
-export function Share({url,reply=false}:{url:string,reply?:boolean}) {
-  const title = reply?'TimeCap 모임 응답':'TimeCap 모임 초대'
+export function Share({url}:{url:string}) {
+  const title = 'TimeCap 모임 초대'
   return <div className="share">
-    <p>{reply?'이 링크를 주최자에게 보내면 주최자가 결과에 추가할 수 있어요.':'카카오톡에 초대 링크를 보내세요. 친구들이 보낸 응답 링크를 이 브라우저에서 열면 결과에 합쳐져요.'}</p>
+    <p>단톡방에 이 링크 하나만 공유하세요. 친구가 제출하면 추천 결과가 자동으로 바뀌어요.</p>
     <div className="row">
       <input readOnly aria-label={title+' 링크'} value={url} onFocus={e=>e.target.select()}/>
-      <Copy text={url} className="primary" label={reply?'응답 링크 복사':'초대 링크 복사'}/>
+      <Copy text={url} className="primary" label="초대 링크 복사"/>
     </div>
     {typeof navigator.share === 'function' && <button className="secondary full" onClick={()=>navigator.share({url,title}).catch(()=>{})}>
       <Icon name="Share2"/>다른 앱으로 공유</button>}
