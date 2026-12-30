@@ -253,3 +253,12 @@ body:has(dialog[open]) {overflow:hidden}
   .days button span {width:32px}
   .segments button,.filters button {font-size:11px}
 }
+.attendance {display:flex;overflow:hidden;border-radius:5px;height:7px;margin-top:14px}
+.attendance i:first-child {background:#7168f3}
+.attendance i:nth-child(2) {background:#ffb449}
+.attendance i:last-child {background:#dce0ec}
+.editor p.applied {display:flex;align-items:center;gap:6px;color:var(--accent);margin:10px 0 4px}
+@media(max-width:370px){
+ .filters button,.modes button {padding-inline:4px}
+ .selection {flex-wrap:wrap}
+}

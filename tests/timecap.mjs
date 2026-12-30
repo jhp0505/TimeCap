@@ -64,3 +64,22 @@ test('largest supported grids stay compact and restore completely',async()=>{
   assert.ok(code.length<1000)
   assert.deepEqual(await openReply(room,code),v)
 })
+
+test('batch replies from chat use latest versions and reject mixed meetings',async()=>{
+  const {collectReplies}=await import('../src/links.ts')
+  const host=await newRoom(poll)
+  const load=id=>id===host.meeting.id?host:null
+  const v=vote('한결','0111')
+  const reply=async v=>'https://example.test/#'+await seal(host.meeting,v)
+  const first=await reply(v)
+  const next=await reply({...v,slots:'2111',version:2})
+  const other=await reply(vote('지우','1111'))
+  const {result,added}=await collectReplies(['[한결] '+first,next,next,other].join('\n'),load)
+  assert.deepEqual(added,['한결','지우'])
+  assert.equal(result.votes[0].slots,'2111')
+  assert.equal(host.votes.length,0)
+  const foreign=await seal((await newRoom(poll)).meeting,v)
+  await assert.rejects(collectReplies(first+'\n#'+foreign,load))
+  await assert.rejects(collectReplies(other,load,'other'))
+  await assert.rejects(collectReplies(next,()=>result))
+})

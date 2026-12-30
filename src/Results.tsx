@@ -1,7 +1,7 @@
 import React, {useState} from 'react'
 import {clock, dateText, rank, topThree, lengthText} from './model.ts'
 import type {Candidate, Room} from './model.ts'
-import {erase, getRoom, invite, merge, openReply, save} from './links.ts'
+import {erase, getRoom, invite, collectReplies, save} from './links.ts'
 import {Copy, go, Heading, Icon, Modal, Share} from './ui.tsx'
 
 function Option({item,total}:{item:Candidate,total:number}) {
@@ -12,6 +12,9 @@ function Option({item,total}:{item:Candidate,total:number}) {
       <h3>{when}</h3>
       <span className={'badge'+(all?' green':'')}>{all?'전원 가능':item.available+' / '+total+'명 가능'}</span>
     </div>
+    <div className="attendance" aria-hidden="true">
+      <i style={{flex:item.available}}/><i style={{flex:item.changes.length}}/><i style={{flex:item.missed.length}}/>
+    </div>
     {all&&<p>응답자 모두가 처음부터 끝까지 참석할 수 있어요.</p>}
     {!!item.changes.length&&<div className="changes">
       {item.changes.map(c=><div key={c.name} className="row between wrap">
@@ -20,47 +23,38 @@ function Option({item,total}:{item:Candidate,total:number}) {
       </div>)}
     </div>}
     {!!item.missed.length&&<p>참석 어려움 · {item.missed.join(', ')}</p>}
-    {!item.missed.length&&!all&&<p>표시한 구간을 조정하면 전원이 참석할 수 있어요.</p>}
+    {!item.missed.length&&!all&&<p>표시한 구간을 조정하면 응답자 모두 참석할 수 있어요.</p>}
   </article>
 }
 
-export function ImportReply({hash,close,done}:{hash?:string,close:()=>void,done:(id:string)=>void}) {
+export function ImportReply({hash,close,done,expectedId}:{hash?:string,close:()=>void,done:(id:string)=>void,expectedId?:string}) {
   const [text,setText]=useState(hash?'#'+hash:'')
   const [error,setError]=useState('')
   const [loading,setLoading]=useState(false)
-  const [draft,setDraft]=useState<{room:Room,code:string,name:string}>()
+  const [draft,setDraft]=useState<{title:string,names:string[]}>()
   React.useEffect(()=>{
     let current=true
-    const code=text.trim().split('#')[1]
-    setError('');setDraft(undefined);setLoading(false)
-    if (!text.trim()) return
-    if(!code?.startsWith('reply/')) { setError('응답 링크 전체를 붙여넣어 주세요.');return }
-    const id=code.split('/')[1]
-    const room=getRoom(id)
-    if(!room?.key) { setError('이 모임을 만든 브라우저에서 열어 주세요. 카톡에서 열었다면 원래 브라우저의 ‘응답 가져오기’에 주소를 붙여넣으세요.');return }
-    setLoading(true)
-    openReply(room,code).then(vote=>{
-      if(current) setDraft({room,code,name:vote.name})
-    }).catch(()=>{if(current)setError('응답을 읽지 못했어요. 링크 전체를 복사했는지 확인하세요.')})
-      .finally(()=>{if(current)setLoading(false)})
+    setError('');setDraft(undefined)
+    if(!text.trim()) return
+    collectReplies(text,getRoom,expectedId).then(({result,added})=>{
+      if(current) setDraft({title:result.meeting.title,names:added})
+    }).catch(e=>{if(current)setError(e.message)})
     return ()=>{current=false}
-  },[text])
+  },[text,expectedId])
   async function accept() {
     if(!draft || loading) return
     setLoading(true)
     try {
-      const vote=await openReply(draft.room,draft.code)
-      const id=draft.room.meeting.id
-      const latest=getRoom(id)
-      if(!latest?.key) throw new Error('모임을 찾지 못했어요.')
-      save(merge(latest,vote))
-      done(id)
+      const {result}=await collectReplies(text,getRoom,expectedId)
+      save(result)
+      done(result.meeting.id)
     } catch(e){ setError((e as Error).message) }
     finally {setLoading(false)}
   }
   return <Modal title="응답 가져오기" close={close}>
-    {!hash&&<textarea aria-label="응답 링크" value={text} placeholder="친구가 보낸 응답 링크를 붙여넣으세요." onChange={e=>setText(e.target.value)}/>}
-    {draft&&<p><b>{draft.room.meeting.title}</b> 모임에 <b>{draft.name}</b> 님의 응답을 반영할까요?</p>}
+    {!hash&&<><p>단톡방에서 복사한 응답 링크를 한꺼번에 넣어도 돼요. 같은 사람이 보낸 여러 응답 중 가장 최근 것만 반영해요.</p>
+      <textarea aria-label="응답 링크" disabled={loading} value={text} placeholder="친구가 보낸 응답 링크를 붙여넣으세요." onChange={e=>setText(e.target.value)}/></>}
+    {draft&&<p><b>{draft.title}</b> 모임에 <b>{draft.names.join(', ')}</b> 님의 응답을 반영할까요?</p>}
     {error&&<p role="alert">{error}</p>}
     {draft&&<button className="primary full" disabled={loading} onClick={accept}>결과에 반영하기</button>}
   </Modal>
@@ -82,8 +76,8 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
     <div className="result-layout">
       <section className="panel ranking">
         <div className="row between"><h2><Icon name="Sparkles"/>추천 시간</h2><span className="count">{votes.length}명 응답</span></div>
-        <div className="filters row">{['추천 3개','전원 가능','1명 제외','2명 제외'].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{setFilter(i-1);setLimit(8)}}>{name}</button>)}</div>
-        <p>응답자 기준으로 참석 가능 인원이 많고 조율이 쉬운 순서예요.</p>
+        <div className="filters row">{['추천순','전원 가능','1명 제외','2명 제외'].map((name,i)=><button key={name} aria-pressed={filter===i-1} onClick={()=>{setFilter(i-1);setLimit(8)}}>{name}</button>)}</div>
+        <p>{filter===-1?'겹치지 않는 시간 중 최대 3개를 추천해요. ':'응답자 기준이에요. '}보라색은 가능, 주황색은 조정 가능, 회색은 참석이 어려운 인원이에요.</p>
         {items.slice(0,limit).map(item=><Option key={item.day+item.start} item={item} total={votes.length}/>)}
         {limit<items.length&&<button className="secondary full" onClick={()=>setLimit(limit+8)}>시간 더 보기</button>}
         {!items.length&&<div className="empty"><Icon name="CalendarRange" size={32}/>
@@ -113,7 +107,7 @@ export function Results({room,example=false,refresh}:{room:Room,example?:boolean
         </section>
       </aside>
     </div>
-    {show==='import'&&<ImportReply close={()=>setShow('')} done={id=>{setShow('');refresh();go('room/'+id)}}/>}
+    {show==='import'&&<ImportReply expectedId={m.id} close={()=>setShow('')} done={id=>{setShow('');refresh();go('room/'+id)}}/>}
   </>
 }
 

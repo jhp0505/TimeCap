@@ -81,7 +81,7 @@ export function ImportWeek({apply,close}:{apply:(week:string)=>void,close:()=>vo
           return blocks.length?<p key={d}><b>{d}</b> {blocks.map(b=>clock(b.index!)+'–'+clock(b.index!+b[0].length)).join(', ')}</p>:null
         })}
       </div>
-      <p>시간을 확인한 뒤 편집 화면에서 수정하고 저장하세요. 15분에 걸친 수업은 해당 칸 전체를 차지해요.</p>
+      <p>적용하면 편집 중인 시간표가 교체돼요. 잘못 읽은 칸은 직접 수정한 뒤 저장하세요.</p>
       <div className="row wrap">
         {image&&<button className="secondary" onClick={()=>setWeek('')}>다시 맞추기</button>}
         <button className="primary" onClick={()=>apply(week)}>편집 화면에 적용</button>

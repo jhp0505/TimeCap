@@ -1,7 +1,7 @@
 name: TimeCap
 on:
   push:
-    branches: [main, feat/timecap-mvp]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -21,6 +21,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: timecap-ui
+          path: snapshots/
+          if-no-files-found: ignore
+          retention-days: 3
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

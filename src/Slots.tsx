@@ -42,7 +42,7 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
       <button className="icon" disabled={first+count>=labels.length} onClick={()=>setPage(first/count+1)} aria-label="뒤 날짜"><Icon name="ChevronRight"/></button>
     </div>}
     <div className="grid-scroll" key={first} ref={el=>{if(week&&el&&!el.dataset.ready){
-      el.dataset.ready='1';el.scrollTop=32*26
+      el.dataset.ready='1';el.scrollTop=32*(el.querySelector('.grid-time')?.clientHeight||26)
     }}}>
       <div className={'slot-grid'+(week?' weekly':'')} style={{gridTemplateColumns:'58px repeat('+visible.length+', minmax(0,1fr))'}}>
         <div className="grid-head">시간</div>
@@ -164,6 +164,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
           <button className="quiet" onClick={()=>setValue(empty(m))}>초기화</button>
         </div>
       </div>
+      {!!weekly.includes('1')&&!mine&&<p className="applied"><Icon name="CalendarCheck" size={16}/>저장한 고정 일정을 뺀 빈 시간을 미리 선택했어요.</p>}
       <p>15분 단위로 탭하거나 위아래로 드래그하세요. 왼쪽 시간 눈금에서 스크롤할 수 있어요.</p>
       <Grid labels={m.dates.map(dateText)} start={m.start} end={m.end} value={value} onChange={setValue} paint={paint}/>
       {error&&<p role="alert">{error}</p>}
