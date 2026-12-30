@@ -172,9 +172,10 @@ try {
   assert.deepEqual(await chosen.evaluateAll(els=>els.map(el=>el.dataset.date)),
     Array.from({length:8},(_,i)=>'2027-01-'+(17+i)))
   await boundary.screenshot({path:'snapshots/date-range.png',fullPage:true,animations:'disabled'})
-  await boundary.mouse.move(to.x,to.y)
+  const backStart=await datePoint("24"),backEnd=await datePoint("17")
+  await boundary.mouse.move(backStart.x,backStart.y)
   await boundary.mouse.down()
-  await boundary.mouse.move(from.x,from.y,{steps:5})
+  await boundary.mouse.move(backEnd.x,backEnd.y,{steps:5})
   await boundary.mouse.up()
   assert.equal(await chosen.count(),0)
   await datesInput.detach()
