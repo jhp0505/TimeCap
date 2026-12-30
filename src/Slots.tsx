@@ -14,7 +14,7 @@ export function scrollWeekToNine(el:HTMLElement) {
 
 // Read the old row before CSS changes can clamp scrollTop to a shorter grid.
 function useGridZoom() {
-  const [expanded,setExpanded]=useState(false)
+  const [expanded,setExpanded]=useState(true)
   const viewport=useRef<HTMLDivElement>(null)
   const anchor=useRef<number|null>(null)
   function toggle(){
@@ -222,7 +222,7 @@ function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
         </div>
         <div className="week-hint"><span ref={readout}>{clock(start)}–{clock(end)}</span><span className="gesture-hint">15분 단위<span> · 길게 눌러 드래그</span></span></div>
       </>}
-    <div className={week?'grid-scroll':'page-grid'} key={first} ref={scroller} style={week?undefined:{'--steps':height} as React.CSSProperties}>
+    <div className={week?'grid-scroll':'page-grid'} key={first} ref={scroller}>
       <div ref={touchGrid} className={'slot-grid'+(week?' weekly':' multi-days')} style={{gridTemplateColumns:'58px repeat('+visible.length+', minmax(0,1fr))'}}>
         <div className="grid-head">시간</div>
         {visible.map(d=><div key={d} className="grid-head">{d}</div>)}
