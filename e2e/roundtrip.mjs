@@ -308,8 +308,9 @@ try {
     })
     console.log('Mobile submit control',bounds)
     assert.ok(bounds.tappable&&bounds.bottom<=bounds.screen)
+    return bounds.bottom
   }
-  await verifyFooter()
+  const midBottom=await verifyFooter()
   await checkPinned(guest,['.modes','.grid-head','.join-submit .primary','.scale-button'])
   await guest.screenshot({path:'snapshots/scroll-mobile.png',animations:'disabled'})
   await click(guest,'뒤 날짜')
@@ -320,7 +321,7 @@ try {
   await checkPinned(guest,['.modes','.grid-head','.join-submit .primary','.multi-days [data-index="59"]'])
   const lastSlot=await guest.locator('.multi-days [data-index="59"]').boundingBox()
   assert.ok(lastSlot.y+lastSlot.height<=(await guest.locator('.join-submit').boundingBox()).y)
-  await verifyFooter()
+  assert.equal(await verifyFooter(),midBottom)
   await guest.screenshot({path:'snapshots/last-time.png',animations:'disabled'})
   await guest.getByRole('button',{name:'한눈에 보기',exact:true}).tap()
   await guest.evaluate(()=>window.scrollTo(0,0))
@@ -329,7 +330,7 @@ try {
   await guest.locator('[data-index="4"]').tap()
   assert.equal(await guest.locator('[data-index="4"]').getAttribute('data-state'),'2')
   await guest.evaluate(()=>document.fonts.ready)
-  await guest.screenshot({path:'snapshots/invite.png',fullPage:true,animations:'disabled'})
+  await guest.screenshot({path:'snapshots/invite.png',fullPage:false,animations:'disabled'})
   await click(guest,'응답 제출')
   await guest.getByText('응답을 저장했어요').waitFor()
   await host.getByText('미응답 · 지우').waitFor()
