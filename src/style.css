@@ -477,7 +477,7 @@ h2 svg {color:var(--indigo);stroke-width:2.1}
   nav {grid-row:2;grid-column:1/-1;width:100%;justify-content:space-between;gap:0}
   nav a {flex:0 1 auto;padding:4px;font-size:14px}
   .nav-arrow {width:27px}
-  main {padding:26px 0 35px}
+  main {padding:21px 0 35px}
   h1 {font-size:27px}
   .heading {gap:7px;margin-bottom:15px}
   .heading p {font-size:14px}
@@ -516,12 +516,13 @@ h2 svg {color:var(--indigo);stroke-width:2.1}
   .history .entry-title b {text-overflow:ellipsis;white-space:nowrap;max-width:50%;overflow:hidden}
 }
 
-/* Distribute spare vertical space around the page, leaving the header in place. */
+/* Keep the header fixed in the layout and put a quarter of spare space above the workspace. */
 @media(min-width:821px){
   #root {display:flex;flex-direction:column;min-height:100dvh}
   header {order:-1}
   #root::before,#root::after {content:"";flex:1 0 0}
-  #root::before {max-height:clamp(72px,12dvh,150px)}
+  #root::before {max-height:clamp(22px,calc(10dvh - 40px),74px)}
+  #root::after {flex-grow:3}
   main {flex:none;margin-block:0}
   main[data-view=week] {width:min(940px,calc(100% - 76px))}
 }
