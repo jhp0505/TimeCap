@@ -12,12 +12,28 @@ export function scrollWeekToNine(el:HTMLElement) {
   if(nine)el.scrollTop=nine.getBoundingClientRect().top-rows[0].getBoundingClientRect().top
 }
 
+// Read the old row before CSS changes can clamp scrollTop to a shorter grid.
+function useGridZoom() {
+  const [expanded,setExpanded]=useState(false)
+  const viewport=useRef<HTMLDivElement>(null)
+  const anchor=useRef<number|null>(null)
+  function toggle(){
+    const box=viewport.current
+    const height=box?.querySelector('.grid-time')?.getBoundingClientRect().height
+    if(box&&height)anchor.current=Math.round(box.scrollTop/height)
+    setExpanded(value=>!value)
+  }
+  return {expanded,viewport,anchor,toggle}
+}
+
 type GridProps = {
+  zoom:ReturnType<typeof useGridZoom>
+
   labels:string[], start:number, end:number, value:string, onChange:(value:string)=>void,
   paint:string, week?:boolean
 }
 
-function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
+function Grid({labels,start,end,value,onChange,paint,week,zoom}:GridProps) {
   const [page,setPage]=useState(0)
   const [mobile,setMobile]=useState(()=>window.innerWidth<650)
   React.useEffect(()=>{
@@ -30,18 +46,22 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
   const visible=labels.slice(first,first+count)
   const drag=useRef<{start:number,target:string,slots:string[],col:number} | null>(null)
   const readout=useRef<HTMLSpanElement>(null)
-  const scroller=useRef<HTMLDivElement>(null)
+  const {viewport:scroller,anchor,expanded}=zoom
   React.useLayoutEffect(()=>{
     const box=scroller.current
-    if(!week||!box)return
+    if(!box)return
     const row=box.querySelector<HTMLElement>('.grid-time')
     if(!row)return
-    scrollWeekToNine(box)
-    // Keep the first visible time when the grid changes scale or the window is resized.
     let previous=row.getBoundingClientRect().height
+    if(anchor.current!==null){
+      box.scrollTop=anchor.current*previous
+      anchor.current=null
+    }else if(week)scrollWeekToNine(box)
+    // Window resizes can also change row height without toggling zoom.
+
     const observer=new ResizeObserver(()=>{
       const next=row.getBoundingClientRect().height
-      const nine=(9*4-weekStart)*next
+      const nine=week?(9*4-weekStart)*next:0
       if(next && previous && next!==previous && Math.abs(box.scrollTop-nine)>1){
         box.scrollTop=Math.round(box.scrollTop/previous)*next
       }
@@ -49,7 +69,7 @@ function Grid({labels,start,end,value,onChange,paint,week}:GridProps) {
     })
     observer.observe(row)
     return ()=>observer.disconnect()
-  },[first,week])
+  },[first,week,scroller,anchor,expanded])
   const height=end-start
   const single=!week&&labels.length===1
   function preview(a:number,b=a) {
@@ -133,7 +153,8 @@ function savedWeek() {
 
 export function Schedule() {
   const [week,setWeek]=useState(savedWeek)
-  const [expanded,setExpanded]=useState(false)
+  const zoom=useGridZoom()
+  const {expanded}=zoom
   const [show,setShow]=useState(false)
   const [saved,setSaved]=useState(false)
   const [error,setError]=useState('')
@@ -154,14 +175,14 @@ export function Schedule() {
     <section className={'panel editor week-editor'+(expanded?' expanded':'')}>
       <div className="row between wrap"><h2>고정 일정 <span className="count">{lengthText(week.split('1').length-1)||'0분'}</span></h2>
         <div className="row">
-          <button className="quiet scale-button" aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>
+          <button className="quiet scale-button" aria-pressed={expanded} onClick={zoom.toggle}>
             <span aria-hidden>{expanded?'−':'+'}</span>{expanded?'한눈에 보기':'확대'}
           </button>
           {old&&<button className="quiet" onClick={()=>{update(old);setOld('')}}>되돌리기</button>}
           {week.includes('1')&&<button className="quiet" onClick={()=>replace(emptyWeek())}>일정 모두 지우기</button>}
         </div>
       </div>
-      <Grid labels={Array.from(weekdays)} start={weekStart} end={weekEnd} paint="1" value={week} onChange={update} week/>
+      <Grid zoom={zoom} labels={Array.from(weekdays)} start={weekStart} end={weekEnd} paint="1" value={week} onChange={update} week/>
       <div className="bottom row between wrap">
         <span className="muted row"><Icon name="LockKeyhole" size={15}/>이 브라우저에만 저장돼요.</span>
         <button className="primary" onClick={()=>{
@@ -182,7 +203,8 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
   const [name,setName]=useState(mine?.name||(!m.names.length?localStorage.getItem('timecap.name'):'')||'')
   const [value,setValue]=useState(mine?.slots??(weekly.includes('1')?fromWeek(m,weekly):empty(m)))
   const [paint,setPaint]=useState('1')
-  const [expanded,setExpanded]=useState(false)
+  const zoom=useGridZoom()
+  const {expanded}=zoom
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
   const [sent,setSent]=useState(false)
@@ -237,11 +259,11 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
         <div className="row between">
           <h2>시간 선택</h2>
           {oneDay?<p>한 칸에 15분 · 드래그로 연속 선택</p>:
-            <button className="quiet scale-button" aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>
+            <button className="quiet scale-button" aria-pressed={expanded} onClick={zoom.toggle}>
               <span aria-hidden>{expanded?'−':'+'}</span>{expanded?'한눈에 보기':'확대'}
             </button>}
         </div>
-        <Grid labels={m.dates.map(dateText)} start={m.start} end={m.end} value={value} onChange={setValue} paint={paint}/>
+        <Grid zoom={zoom} labels={m.dates.map(dateText)} start={m.start} end={m.end} value={value} onChange={setValue} paint={paint}/>
       </div>
       <div className="join-submit">
         {error&&<p role="alert">{error}</p>}
