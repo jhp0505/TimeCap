@@ -1,10 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {monthDays, addDays, range, example, empty, responseDays, rank, topThree, sampleWeek, fromWeeklyJson, fromWeek, perDay} from '../src/model.ts'
+import {selectDateRange, monthDays, addDays, range, example, empty, responseDays, rank, topThree, sampleWeek, fromWeeklyJson, fromWeek, perDay} from '../src/model.ts'
 import {newRoom, invite, encodeMeeting, openReply, readInvite, seal, randomId} from '../src/links.ts'
 
 const poll = {title:'팀 미팅', dates:['2027-01-04'],start:36,end:40,duration:4,names:[]}
 const vote = (name, slots) => ({name,slots,id:randomId(),version:1})
+
+test('date drags fill both endpoints and preserve unrelated selections',()=>{
+  const [a,b]=['2027-01-17','2027-01-24']
+  const week=range(8).map(n=>addDays(a,n))
+  assert.deepEqual(selectDateRange([],a,b),week)
+  assert.deepEqual(selectDateRange([a],b,a),week)
+  assert.deepEqual(selectDateRange(['2027-01-02',...week],a,b),['2027-01-02'])
+  assert.deepEqual(selectDateRange([],'2026-12-31','2027-01-02'),['2026-12-31','2027-01-01','2027-01-02'])
+  assert.equal(selectDateRange([],a,'2027-01-31'),null)
+  assert.equal(selectDateRange(['2027-01-01'],a,'2027-01-30'),null)
+  assert.equal(selectDateRange([],a,'2027-01-30').length,14)
+})
 
 test('all seven preset dates appear together across months, leap days and years',()=>{
   for (const start of ['2026-12-31','2027-07-31','2028-02-27','2027-04-26','2027-12-29']) {

@@ -41,6 +41,17 @@ export function monthDays(month:string, dates:string[]) {
   return range(weeks*7).map(i=>addDays(extra?previous:sunday,i))
 }
 
+// Use the dates as they were on pointer down, so dragging back shrinks the preview.
+export function selectDateRange(selected:string[],from:string,to:string) {
+  const [start,end]=from<=to?[from,to]:[to,from]
+  const count=Math.round((+asDate(end)- +asDate(start))/86400000)+1
+  if(count>maxDates)return null
+  const interval=range(count).map(i=>addDays(start,i))
+  if(interval.every(d=>selected.includes(d)))return selected.filter(d=>d<start||d>end)
+  const next=new Set([...selected,...interval])
+  return next.size<=maxDates?[...next].sort():null
+}
+
 export interface Poll {
   title: string
   dates: string[]

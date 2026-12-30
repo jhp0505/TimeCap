@@ -35,6 +35,60 @@ try {
     console.log(screen+' overflow',overflow)
     assert.ok(overflow<=1,screen+' must fit the laptop viewport')
   }
+  const checkCrop=async (page,mobile)=>{
+    const file=await page.evaluate(()=>{
+      const canvas=document.createElement('canvas')
+      canvas.width=700
+      canvas.height=1000
+      const c=canvas.getContext('2d')
+      c.fillStyle='white'
+      c.fillRect(0,0,700,1000)
+      c.strokeStyle='#ddd'
+      for(let row=0;row<10;row++){
+        for(let col=0;col<5;col++)c.strokeRect(70+col*124,100+row*89,124,89)
+      }
+      c.fillStyle='#569dff'
+      c.fillRect(70,100,124,89)
+      c.fillRect(318,367,124,178)
+      return canvas.toDataURL().split(',')[1]
+    })
+    await page.locator('input[type=file]').setInputFiles({name:'week.png',mimeType:'image/png',buffer:Buffer.from(file,'base64')})
+    const img=page.locator('.crop-image img')
+    await page.waitForFunction(()=>document.querySelector('.crop-image img')?.clientHeight>300)
+    const fit=await img.boundingBox()
+    assert.ok(fit.height>page.viewportSize().height*.47)
+    const handle=page.getByRole('button',{name:'왼쪽 위 모서리'})
+    assert.equal(await page.locator('.bounds button').count(),4)
+    assert.ok((await handle.boundingBox()).width>=44)
+    await page.screenshot({path:'snapshots/crop-'+(mobile?'mobile':'desktop')+'.png',animations:'disabled'})
+    await click(page,'이미지 확대')
+    await click(page,'이미지 확대')
+    assert.ok(Math.abs((await img.boundingBox()).width-fit.width*2)<1)
+    await page.locator('.crop').evaluate(el=>el.scrollTo(0,0))
+    const box=await handle.boundingBox()
+    const start={x:box.x+box.width/2,y:box.y+box.height/2}
+    const end={x:start.x+fit.width*.04,y:start.y+fit.height*.04}
+    if(mobile){
+      const input=await page.context().newCDPSession(page)
+      await input.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[start]})
+      await input.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[end]})
+      await input.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+      await input.detach()
+    }else{
+      await page.mouse.move(start.x,start.y)
+      await page.mouse.down()
+      await page.mouse.move(end.x,end.y,{steps:5})
+      await page.mouse.up()
+    }
+    await click(page,'화면 맞춤')
+    const bounds=await page.locator('.bounds').boundingBox()
+    assert.ok(Math.abs(bounds.x-fit.x-fit.width*.1)<2)
+    assert.ok(Math.abs(bounds.y-fit.y-fit.height*.1)<2)
+    await click(page,'일정 읽기')
+    await page.getByText('인식한 고정 일정 3시간').waitFor()
+    await page.getByText('월 09:00–10:00').waitFor()
+    await click(page,'닫기')
+  }
   const checkWeekStart=async p=>{
     await p.locator('.weekly').waitFor()
     await p.evaluate(()=>document.fonts.ready)
@@ -54,8 +108,8 @@ try {
     })
     console.log('Week layout',JSON.stringify(layout))
     assert.equal(layout.label,'21:00')
-    assert.ok(layout.below>=12, 'the 21:00 label must be visible in the initial viewport')
-    assert.ok(layout.step>=5 && layout.step<=13)
+    assert.equal(layout.step,p.viewportSize().width<=820?20:18)
+    assert.ok(await p.getByRole('button',{name:'한눈에 보기',exact:true}).isVisible())
     assert.ok(layout.width<=942)
     assert.equal(await p.locator('.grid-time').first().textContent(),'07:00')
     assert.equal(await p.locator('.grid-time').last().textContent(),'01:45')
@@ -99,6 +153,32 @@ try {
   await click(boundary,'초대 링크 만들기')
   await boundary.getByRole('alert').waitFor()
   assert.equal(requests,2)
+  await click(boundary,'오늘부터 7일')
+  const datesInput=await boundary.context().newCDPSession(boundary)
+  const datePoint=async d=>{
+    const box=await boundary.getByRole('button',{name:'2027-01-'+d}).boundingBox()
+    return {x:box.x+box.width/2,y:box.y+box.height/2}
+  }
+  const from=await datePoint('17'),to=await datePoint('24')
+  await datesInput.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[from]})
+  await datesInput.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[to]})
+  await datesInput.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  assert.equal(await chosen.count(),7,'over limit must preserve the current selection')
+  await boundary.reload()
+  await click(boundary,'다음 달')
+  await datesInput.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[await datePoint('17')]})
+  await datesInput.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[await datePoint('24')]})
+  await datesInput.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  assert.deepEqual(await chosen.evaluateAll(els=>els.map(el=>el.dataset.date)),
+    Array.from({length:8},(_,i)=>'2027-01-'+(17+i)))
+  await boundary.screenshot({path:'snapshots/date-range.png',fullPage:true,animations:'disabled'})
+  const backStart=await datePoint("24"),backEnd=await datePoint("17")
+  await boundary.mouse.move(backStart.x,backStart.y)
+  await boundary.mouse.down()
+  await boundary.mouse.move(backEnd.x,backEnd.y,{steps:5})
+  await boundary.mouse.up()
+  assert.equal(await chosen.count(),0)
+  await datesInput.detach()
   await boundary.close()
 
   let configRequests=0
@@ -159,11 +239,14 @@ try {
   await host.evaluate(()=>document.fonts.ready)
   await host.screenshot({path:'snapshots/week.png',fullPage:true,animations:'disabled'})
   await checkHeight(host,'week')
+  await click(host,'고정 시간표 가져오기')
+  await checkCrop(host,false)
   await host.getByText('월요일 09:00–10:00').waitFor()
   for(let toggle=0;toggle<3;toggle++){
-    await click(host,'확대')
-    assert.ok((await cell(8).boundingBox()).height>=20)
     await click(host,'한눈에 보기')
+    assert.ok((await cell(8).boundingBox()).height>=10)
+    assert.ok((await cell(8).boundingBox()).height<18)
+    await click(host,'확대')
     await checkWeekStart(host)
   }
   for (const [width,height] of [[1366,768],[1706,930]]){
@@ -215,7 +298,9 @@ try {
   const roomUrl=host.url()
   await host.goto(invite)
   await host.locator('.multi-days').waitFor()
-  await checkHeight(host,'compact invite')
+  assert.equal((await host.locator('.multi-days .slot').first().boundingBox()).height,18)
+  await click(host,'한눈에 보기')
+  assert.equal((await host.locator('.multi-days .slot').first().boundingBox()).height,10)
   await click(host,'확대')
   await host.evaluate(()=>window.scrollTo(0,640))
   const checkPinned=async (page,selectors)=>{
@@ -237,6 +322,8 @@ try {
   await click(guest,'고정 시간표 가져오기')
   await guest.getByRole('heading',{name:'고정 시간표 가져오기',exact:true}).waitFor()
   await guest.getByText('시간표 캡처 또는 JSON 파일 선택').waitFor()
+  await checkCrop(guest,true)
+  await click(guest,'고정 시간표 가져오기')
   await guest.locator('input[type=file]').setInputFiles({
     name:'class.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify([{class_time_json:[{day:0,startMinute:540,endMinute:600}]}]))
@@ -251,12 +338,16 @@ try {
   assert.equal(await guest.locator('.multi-days .slot').count(),3*60)
   assert.equal(await guest.locator('.join-times .page-grid').evaluate(el=>getComputedStyle(el).overflowY),'visible')
   assert.deepEqual(await guest.locator('.modes button').allTextContents(),['가능','조정 가능'])
+  const firstSlot=guest.locator('.multi-days [data-index="0"]')
+  assert.equal((await firstSlot.boundingBox()).height,20)
+  await guest.screenshot({path:'snapshots/invite-default.png',animations:'disabled'})
+  await click(guest,'한눈에 보기')
+  assert.equal((await firstSlot.boundingBox()).height,12)
   const zoom=guest.getByRole('button',{name:'확대',exact:true})
   const target=await zoom.boundingBox()
   assert.ok(target.width>=88 && target.height>=44)
   await zoom.tap()
-  const firstSlot=guest.locator('.multi-days [data-index="0"]')
-  assert.ok((await firstSlot.boundingBox()).height>=24)
+  assert.equal((await firstSlot.boundingBox()).height,20)
   await firstSlot.tap()
   assert.equal(await firstSlot.getAttribute('data-state'),'1')
   await firstSlot.tap()

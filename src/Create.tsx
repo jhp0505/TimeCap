@@ -1,5 +1,5 @@
 import React, {useState} from 'react'
-import {asDate, range, iso, monthDays, today, addDays, dayIndex, dateText, maxDates, maxPeople, perDay} from './model.ts'
+import {asDate, range, iso, monthDays, selectDateRange, today, addDays, dayIndex, dateText, maxDates, maxPeople, perDay} from './model.ts'
 import {cloud, prepareCloud, publish, message} from './sync.ts'
 import {newRoom, save, erase} from './links.ts'
 import {Icon, Heading, go, TimeSelect} from './ui.tsx'
@@ -13,17 +13,35 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
   const m = first.getUTCMonth()
   const next = (delta:number) => iso(new Date(Date.UTC(year,m+delta,1))).slice(0,7)
   const days=monthDays(month,dates)
-  const last=dates.at(-1)
-  const consecutive=last && dates.length>1 && addDays(dates[0],dates.length-1)===last
+  const drag=React.useRef<{id:number,from:string,to:string}|null>(null)
+  const [preview,setPreview]=useState<string[]|null>(null)
+  const shown=preview??dates
+  const last=shown.at(-1)
+  const consecutive=last && shown.length>1 && addDays(shown[0],shown.length-1)===last
   const monday = addDays(now,7-dayIndex(now))
-  function select(d:string) {
-    setWarning('')
-    if (dates.includes(d)) setDates(dates.filter(x=>x!==d))
-    else if (dates.length < maxDates) {
-      setDates([...dates,d].sort())
-      setMonth(d.slice(0,7))
+  function select(from:string,to=from,commit=true) {
+    const next=selectDateRange(dates,from,to)
+    setWarning(next?'':'최대 '+maxDates+'일까지 선택할 수 있어요.')
+    setPreview(commit?null:next)
+    if(commit&&next){
+      setDates(next)
+      if(next.includes(to))setMonth(to.slice(0,7))
     }
-    else setWarning('한 번에 최대 14일까지 선택할 수 있어요.')
+  }
+  function updateDrag(e:React.PointerEvent<HTMLButtonElement>,finish:boolean){
+    const current=drag.current
+    if(!current||current.id!==e.pointerId)return
+    const cell=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLButtonElement>('button[data-date]')
+    const day=cell?.dataset.date
+    if(day&&day>=now&&e.currentTarget.parentElement===cell?.parentElement)current.to=day
+    if(finish)drag.current=null
+    select(current.from,current.to,finish)
+  }
+  function cancelDrag(){
+    if(!drag.current)return
+    drag.current=null
+    setWarning('')
+    setPreview(null)
   }
   function preset(start:string,count:number) {
     setWarning('')
@@ -33,7 +51,7 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
   }
   return <section className="panel calendar">
     <div className="row between">
-      <h2><Icon name="CalendarDays" size={21}/>후보 날짜 <span className="count">{dates.length}일 선택</span></h2>
+      <h2><Icon name="CalendarDays" size={21}/>후보 날짜 <span className="count">{shown.length}일 선택</span></h2>
     </div>
     <div className="month row between">
       <strong aria-live="polite">{year}년 {m+1}월</strong>
@@ -46,10 +64,21 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
     <div className="days">
       {Array.from('일월화수목금토').map(day=><span key={day}>{day}</span>)}
       {days.map(d=>{
-        const active=dates.includes(d)
+        const active=shown.includes(d)
         return <button key={d} aria-label={d} aria-pressed={active} disabled={d<now}
           className={[d===now?'current':'',!d.startsWith(month)?'faint':''].join(' ')}
-          onClick={()=>select(d)}><span>{active&&!d.startsWith(month)?(asDate(d).getUTCMonth()+1)+'/':''}{asDate(d).getUTCDate()}</span></button>
+          data-date={d}
+          onPointerDown={e=>{
+            if(!e.isPrimary||e.button!==0||e.currentTarget.matches(':disabled'))return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            drag.current={id:e.pointerId,from:d,to:d}
+            select(d,d,false)
+          }}
+          onPointerMove={e=>updateDrag(e,false)}
+          onPointerUp={e=>updateDrag(e,true)}
+          onPointerCancel={cancelDrag} onLostPointerCapture={cancelDrag}
+          onContextMenu={e=>e.preventDefault()}
+          onClick={e=>{if(e.detail===0)select(d)}}><span>{active&&!d.startsWith(month)?(asDate(d).getUTCMonth()+1)+'/':''}{asDate(d).getUTCDate()}</span></button>
       })}
     </div>
     <div className="presets row">
@@ -58,8 +87,8 @@ function Calendar({dates,setDates}:{dates:string[],setDates:(days:string[])=>voi
       <button onClick={()=>preset(addDays(now,(5-dayIndex(now)+7)%7),2)}>다가오는 주말</button>
     </div>
     <div className="selection row" aria-live="polite"><Icon name="CalendarCheck" size={17}/>
-      {warning || (!last ? '날짜를 선택하세요.' : consecutive ? dateText(dates[0])+' – '+dateText(last) :
-        dates.length<4 ? dates.map(dateText).join(', ') : dateText(dates[0])+' 외 '+(dates.length-1)+'일')}</div>
+      {warning || (!last ? '날짜를 선택하세요.' : consecutive ? dateText(shown[0])+' – '+dateText(last) :
+        shown.length<4 ? shown.map(dateText).join(', ') : dateText(shown[0])+' 외 '+(shown.length-1)+'일')}</div>
   </section>
 }
 
