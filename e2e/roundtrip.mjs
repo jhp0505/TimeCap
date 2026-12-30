@@ -296,7 +296,20 @@ try {
   },undefined,{timeout:4000})
   assert.equal(await savedStates(),initialStates,'page swipe must not edit slots')
   await cdp.detach()
-  await guest.evaluate(()=>window.scrollTo(0,700))
+  await guest.evaluate(async ()=>{
+    window.scrollTo(0,700)
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+  })
+  const verifyFooter=async ()=>{
+    const bounds=await guest.locator('.join-submit .primary').evaluate(button=>{
+      const rect=button.getBoundingClientRect()
+      return {bottom:rect.bottom,screen:visualViewport.height+visualViewport.offsetTop,
+        tappable:button.contains(document.elementFromPoint(rect.left+10,rect.bottom-2))}
+    })
+    console.log('Mobile submit control',bounds)
+    assert.ok(bounds.tappable&&bounds.bottom<=bounds.screen)
+  }
+  await verifyFooter()
   await checkPinned(guest,['.modes','.grid-head','.join-submit .primary','.scale-button'])
   await guest.screenshot({path:'snapshots/scroll-mobile.png',animations:'disabled'})
   await click(guest,'뒤 날짜')
@@ -307,6 +320,8 @@ try {
   await checkPinned(guest,['.modes','.grid-head','.join-submit .primary','.multi-days [data-index="59"]'])
   const lastSlot=await guest.locator('.multi-days [data-index="59"]').boundingBox()
   assert.ok(lastSlot.y+lastSlot.height<=(await guest.locator('.join-submit').boundingBox()).y)
+  await verifyFooter()
+  await guest.screenshot({path:'snapshots/last-time.png',animations:'disabled'})
   await guest.getByRole('button',{name:'한눈에 보기',exact:true}).tap()
   await guest.evaluate(()=>window.scrollTo(0,0))
   await checkWidth(guest)
