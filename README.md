@@ -36,10 +36,9 @@
 
 배포용 웹 앱 설정은 `public/firebase.json`입니다. 빈 설정에서는 시간표 편집과 추천 예시만 동작합니다. 프로젝트 연결 전에는 모임을 저장했다고 표시하지 않습니다.
 
-1. Firebase 프로젝트에서 익명 로그인을 허용하고 기본 Cloud Firestore 데이터베이스를 준비합니다.
-2. `npx firebase deploy --only firestore:rules --project <프로젝트-ID>`로 이 저장소의 접근 규칙을 먼저 적용합니다. 기존 서비스와 분리된 프로젝트를 사용하세요.
-3. Firebase 웹 앱의 공개 설정 중 `projectId`, `apiKey`, `appId`를 `public/firebase.json`에 넣습니다. 서비스 계정 키와 관리자 토큰을 넣지 마세요.
-4. 아래 빌드를 실행하고 결과물을 Pages에 배포합니다. 운영 전 두 브라우저에서 같은 초대 주소로 접속해 제출, 수정, 타인 응답 덮어쓰기 거절을 점검합니다.
+새 전용 프로젝트를 사용할 때 [Google Cloud Shell](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/jhp0505/TimeCap.git&cloudshell_workspace=.&show=terminal)에서 `node setup.mjs`를 실행합니다. 로그인과 생성 확인은 본인 터미널에서 진행합니다. 서울 리전에 기본 데이터베이스를 구성하고 익명 인증과 접근 규칙을 배포합니다. 기존 프로젝트에 덮어쓰지 않도록 무작위 이름으로 새 프로젝트를 만듭니다.
+
+마지막 줄의 공개 설정 세 항목만 `public/firebase.json`에 저장하고 Pages에 배포합니다. 관리자 키, 인증 코드, 계정 토큰을 저장소에 넣지 마세요. 운영 전 서로 다른 기기에서 제출과 수정, 타인 응답 덮어쓰기 방지를 확인하세요.
 
 ## 개발
 

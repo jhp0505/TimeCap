@@ -6,3 +6,4 @@ docs/
 snapshots/
 
 .firebase/
+.timecap-setup.json
