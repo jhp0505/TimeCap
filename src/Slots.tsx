@@ -172,7 +172,7 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
       <div className="row between wrap tools">
         <div className="row modes">{['가능','조정 가능','어려움'].map((label,i)=>{
           const state=String((i+1)%3)
-          return <button key={state} data-mode={state} aria-pressed={paint===state} onClick={()=>setPaint(state)}><i/>{label}</button>
+          return <button key={state} data-mode={state} aria-label={label} aria-pressed={paint===state} onClick={()=>setPaint(state)}><i aria-hidden="true"/>{label}</button>
         })}</div>
         <div className="row wrap">
           {weekly.includes('1')&&<button className="quiet" onClick={()=>setValue(fromWeek(m,weekly))}>내 시간표 적용</button>}
