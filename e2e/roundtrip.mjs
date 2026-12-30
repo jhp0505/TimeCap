@@ -93,7 +93,7 @@ try {
   await day.click()
   assert.ok(await createButton.isDisabled())
   await host.getByText('달력에서 날짜를 선택해 주세요.').waitFor()
-  await host.getByRole('link',{name:'내 시간표'}).click()
+  await host.getByRole('link',{name:'고정 시간표'}).click()
   await checkWeekStart(host)
   const cell=i=>host.locator('.weekly [data-index="'+i+'"]')
   const style=el=>[getComputedStyle(el).backgroundColor,getComputedStyle(el).borderTopColor,getComputedStyle(el).borderLeftColor]
@@ -122,20 +122,20 @@ try {
   }
   for (const [width,height] of [[1366,768],[1706,930]]){
     await host.setViewportSize({width,height})
-    await host.getByRole('link',{name:'내 시간표'}).click()
+    await host.getByRole('link',{name:'고정 시간표'}).click()
     await checkWeekStart(host)
     await checkHeight(host,'week '+height)
   }
   await host.screenshot({path:'snapshots/desktop-week.png',fullPage:true})
   await host.setViewportSize({width:1280,height:650})
-  await host.getByRole('link',{name:'내 시간표'}).click()
+  await host.getByRole('link',{name:'고정 시간표'}).click()
   await checkWeekStart(host)
   await host.locator('.grid-scroll').evaluate(el=>el.scrollTop=el.scrollHeight)
   await drag(67,69)
   await click(host,'시간표 저장')
   const stored=await host.evaluate(()=>localStorage.getItem('timecap.week'))
   assert.equal(stored.slice(95,99),'1110')
-  await host.getByRole('link',{name:'내 시간표'}).click()
+  await host.getByRole('link',{name:'고정 시간표'}).click()
   await checkWeekStart(host)
   await host.getByRole('link',{name:'모임 만들기'}).click()
   await host.getByPlaceholder('예시) 와플 스터디').fill('TimeCap Test')
@@ -166,7 +166,9 @@ try {
   await checkWeekStart(guest)
   await guest.locator('.weekly [data-index="8"]').tap()
   await guest.screenshot({path:'snapshots/mobile-week.png',fullPage:true})
-  await click(guest,'SNUTT 가져오기')
+  await click(guest,'고정 시간표 가져오기')
+  await guest.getByRole('heading',{name:'고정 시간표 가져오기',exact:true}).waitFor()
+  await guest.getByText('시간표 캡처 또는 JSON 파일 선택').waitFor()
   await guest.locator('input[type=file]').setInputFiles({
     name:'class.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify([{class_time_json:[{day:0,startMinute:540,endMinute:600}]}]))

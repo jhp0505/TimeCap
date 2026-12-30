@@ -1,5 +1,5 @@
 import React, {useRef,useState} from 'react'
-import {fromSnutt, lengthText, perDay, range, sampleWeek, weekdays, clock} from './model.ts'
+import {fromWeeklyJson, lengthText, perDay, range, sampleWeek, weekdays, clock} from './model.ts'
 import {Icon, Modal} from './ui.tsx'
 
 export function ImportWeek({apply,close}:{apply:(week:string)=>void,close:()=>void}) {
@@ -18,7 +18,7 @@ export function ImportWeek({apply,close}:{apply:(week:string)=>void,close:()=>vo
     try {
       if(file.size>12*1024*1024) throw new Error('12MB 이내의 파일을 선택해 주세요.')
       if(file.name.toLowerCase().endsWith('.json')) {
-        setWeek(fromSnutt(JSON.parse(await file.text())))
+        setWeek(fromWeeklyJson(JSON.parse(await file.text())))
       } else {
         if(!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('PNG, JPG, WebP 또는 JSON 파일을 선택해 주세요.')
         const reader=new FileReader()
@@ -42,13 +42,13 @@ export function ImportWeek({apply,close}:{apply:(week:string)=>void,close:()=>vo
       setError('')
     } catch (e) {setError((e as Error).message)}
   }
-  return <Modal title="SNUTT 시간표 가져오기" close={close}>
-    <p>색이 있는 수업 칸을 찾아 고정 일정으로 바꿔요. 이미지와 파일은 기기 안에서만 처리합니다.</p>
-    <label className="upload"><Icon name="FileUp" size={20}/>캡처 이미지 또는 SNUTT JSON 선택
+  return <Modal title="고정 시간표 가져오기" close={close}>
+    <p>이미지에서 색칠된 칸을 찾아 매주 반복되는 일정으로 등록해요. 파일은 이 기기에서만 처리해요.</p>
+    <label className="upload"><Icon name="FileUp" size={20}/>시간표 캡처 또는 JSON 파일 선택
       <input type="file" accept="image/png,image/jpeg,image/webp,.json" onChange={e=>{read(e.target.files?.[0]);e.target.value=''}}/>
     </label>
     {image&&!week&&<>
-      <p>시간과 요일 글자를 빼고 <b>수업 격자 전체</b>에 파란색 모서리 두 개를 맞춰 주세요. 첫 열은 월요일입니다.</p>
+      <p>시간과 요일 글자를 빼고 <b>시간표 칸 전체</b>에 남색 모서리 두 개를 맞춰 주세요. 첫 열은 월요일입니다.</p>
       <div className="crop">
         <div className="crop-image" onPointerMove={e=>{
           const k=dragging.current
@@ -59,7 +59,7 @@ export function ImportWeek({apply,close}:{apply:(week:string)=>void,close:()=>vo
           setBounds(k===0?[Math.max(0,Math.min(r-.1,x)),Math.max(0,Math.min(b-.1,y)),r,b]:
             [l,t,Math.min(1,Math.max(l+.1,x)),Math.min(1,Math.max(t+.1,y))])
         }} onLostPointerCapture={()=>dragging.current=-1}>
-          <img src={image} ref={preview} draggable={false} alt="내 시간표" onError={()=>{setError('이미지를 열 수 없어요.');setImage('')}}/>
+          <img src={image} ref={preview} draggable={false} alt="고정 시간표" onError={()=>{setError('이미지를 열 수 없어요.');setImage('')}}/>
           <div className="bounds" style={{left:bounds[0]*100+'%',top:bounds[1]*100+'%',width:(bounds[2]-bounds[0])*100+'%',height:(bounds[3]-bounds[1])*100+'%',backgroundSize:100/days+'% '+100/(last-first)+'%'}}>
             {[0,2].map(i=><button key={i} aria-label={i?'오른쪽 아래 모서리':'왼쪽 위 모서리'} className={i?'br':'tl'}
               onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);dragging.current=i}}/>)}
@@ -71,7 +71,7 @@ export function ImportWeek({apply,close}:{apply:(week:string)=>void,close:()=>vo
         <label>시작<select value={first} onChange={e=>setFirst(+e.target.value)}>{range(last).map(n=><option key={n} value={n}>{n}시</option>)}</select></label>
         <label>끝<select value={last} onChange={e=>setLast(+e.target.value)}>{range(24-first).map(n=>n+first+1).map(n=><option key={n} value={n}>{n}시</option>)}</select></label>
       </div>
-      <button className="primary full" onClick={detect}><Icon name="Sparkles"/>수업 시간 읽기</button>
+      <button className="primary full" onClick={detect}><Icon name="Sparkles"/>일정 읽기</button>
     </>}
     {week&&<>
       <h3>인식한 고정 일정 {lengthText(week.split('1').length-1)}</h3>

@@ -137,10 +137,10 @@ export function topThree(items: Candidate[]) {
   return result
 }
 
-export function fromSnutt(raw: unknown) {
+export function fromWeeklyJson(raw: unknown) {
   const data = raw as {lecture_list?: unknown, lectureList?: unknown}
   const courses = Array.isArray(raw) ? raw : data?.lecture_list ?? data?.lectureList
-  if (!Array.isArray(courses)) throw new Error('SNUTT 시간표 JSON 형식을 확인해 주세요.')
+  if (!Array.isArray(courses)) throw new Error('고정 시간표 JSON 형식을 확인해 주세요.')
   const week = emptyWeek().split('')
   for (const course of courses) {
     const times = course?.class_time_json ?? course?.classTimeJson ?? course?.classTimes
@@ -154,7 +154,7 @@ export function fromSnutt(raw: unknown) {
       week.fill('1', day * perDay + Math.floor(startMinute / 15), day * perDay + Math.ceil(endMinute / 15))
     }
   }
-  if (!week.includes('1')) throw new Error('시간이 지정된 수업을 찾지 못했어요.')
+  if (!week.includes('1')) throw new Error('시간이 지정된 일정을 찾지 못했어요.')
   return week.join('')
 }
 
@@ -174,7 +174,7 @@ export function sampleWeek(pixels: Uint8ClampedArray, width: number, days: numbe
       if (colored > 135) week[day * perDay + slot] = '1'
     }
   }
-  if (!week.includes('1')) throw new Error('색이 있는 수업 칸을 찾지 못했어요. 영역을 다시 맞추거나 직접 입력해 주세요.')
+  if (!week.includes('1')) throw new Error('색칠된 일정 칸을 찾지 못했어요. 영역을 다시 맞추거나 직접 입력해 주세요.')
   return week.join('')
 }
 

@@ -169,8 +169,8 @@ export function Schedule() {
     setShow(false)
   }
   return <>
-    <Heading title="내 시간표" sub="매주 반복되는 수업과 일정을 표시해 두면 응답할 때 자동으로 제외해요.">
-      <button className="secondary" onClick={()=>setShow(true)}><Icon name="ImageUp"/>SNUTT 가져오기</button>
+    <Heading title="고정 시간표" sub="매주 반복되는 수업과 일정을 표시해 두면 응답할 때 자동으로 제외해요.">
+      <button className="secondary" onClick={()=>setShow(true)}><Icon name="ImageUp"/>고정 시간표 가져오기</button>
     </Heading>
     <section className={'panel editor week-editor'+(expanded?' expanded':'')}>
       <div className="row between wrap"><h2>고정 일정 <span className="count">{lengthText(week.split('1').length-1)||'0분'}</span></h2>
@@ -249,11 +249,11 @@ export function Participate({meeting:m}:{meeting:Meeting}) {
           return <button key={state} data-mode={state} aria-label={label} aria-pressed={paint===state} onClick={()=>setPaint(state)}><i aria-hidden="true"/>{label}</button>
         })}</div>
         <div className="row wrap shortcuts">
-          {weekly.includes('1')&&<button className="quiet" onClick={()=>setValue(fromWeek(m,weekly))}>내 시간표 적용</button>}
+          {weekly.includes('1')&&<button className="quiet" onClick={()=>setValue(fromWeek(m,weekly))}>고정 시간표 적용</button>}
           <button className="quiet" onClick={()=>setValue('1'.repeat(value.length))}>전체 가능</button>
           <button className="quiet" onClick={()=>setValue(empty(m))}>선택 해제</button>
         </div>
-        {weekly.includes('1')&&!mine&&value===fromWeek(m,weekly)&&<p className="applied">저장한 고정 일정을 제외했어요.</p>}
+        {weekly.includes('1')&&!mine&&value===fromWeek(m,weekly)&&<p className="applied">고정 시간표의 일정을 제외했어요.</p>}
       </div>
       <div className="join-times">
         <div className="row between">
