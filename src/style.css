@@ -154,9 +154,9 @@ body:has(dialog[open]) {overflow:hidden}
 .modes [data-mode="1"] i {background:#cadcff}
 .modes [data-mode="2"] i {width:auto;height:auto;color:var(--accent);background:none}
 .modes [data-mode="2"] i::after {content:"△";font:12px Arial}
-.grid-scroll {overflow:auto;max-height:min(55vh,580px);border:1px solid var(--line);margin:17px 0 22px;overscroll-behavior:contain}
+.grid-scroll {overflow:auto;overflow-anchor:none;max-height:min(55vh,580px);border:1px solid var(--line);margin:17px 0 22px;overscroll-behavior:contain}
 .slot-grid {display:grid;text-align:center;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.grid-head {position:sticky;top:0;background:#f5f7fb;padding:13px 0;font-size:14px;font-weight:600;border-bottom:1px solid var(--line);z-index:1}
+.grid-head {line-height:20px;position:sticky;top:0;background:#f5f7fb;padding:13px 0;font-size:14px;font-weight:600;border-bottom:1px solid var(--line);z-index:1}
 .slot,.grid-time {height:26px;border-left:1px solid var(--line);border-top:1px solid #f5f7fb;touch-action:none;transition:none}
 .grid-time {font:12px/26px Arial,sans-serif;color:#58657a;touch-action:auto;border-left:0}
 .hour {border-top-color:#dce2ed;color:var(--ink);font-weight:bold}

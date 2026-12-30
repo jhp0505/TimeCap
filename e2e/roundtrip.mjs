@@ -22,10 +22,11 @@ try {
   const checkWidth = async p => assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   const checkWeekStart=async p=>{
     await p.locator('.weekly').waitFor()
+    await p.evaluate(()=>document.fonts.ready)
     const initial=await p.locator('.grid-scroll').evaluate(el=>{
       const head=el.querySelector('.grid-head').getBoundingClientRect().bottom
       const first=Array.from(el.querySelectorAll('.grid-time')).find(row=>row.getBoundingClientRect().top>=head-1)
-      return first && Math.abs(first.getBoundingClientRect().top-head)<1.1 ? first.textContent : 'misaligned'
+      return first && Math.abs(first.getBoundingClientRect().top-head)<1.1 ? first.textContent : JSON.stringify([first?.textContent,el.scrollTop,head,first?.getBoundingClientRect().top])
     })
     assert.equal(initial,'09:00')
     assert.equal(await p.locator('.grid-time').first().textContent(),'07:00')

@@ -7,8 +7,9 @@ import {cloud,message,submit as sendVote} from './sync.ts'
 import {ImportWeek} from './ImportWeek.tsx'
 
 export function scrollWeekToNine(el:HTMLElement) {
-  const row=el.querySelector<HTMLElement>('.grid-time')
-  if(row) el.scrollTop=(9*4-weekStart)*row.offsetHeight
+  const rows=el.querySelectorAll<HTMLElement>('.grid-time')
+  const nine=rows[9*4-weekStart]
+  if(nine)el.scrollTop=nine.getBoundingClientRect().top-rows[0].getBoundingClientRect().top
 }
 
 type GridProps = {
