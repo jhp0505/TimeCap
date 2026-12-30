@@ -18,7 +18,7 @@ export async function seatId(id:string,name:string) {
   return Array.from(new Uint8Array(digest,0,16),b=>b.toString(16).padStart(2,'0')).join('')
 }
 
-async function firebase():Promise<Cloud> {
+async function loadConfig() {
   const response=await fetch('./firebase.json',{cache:'no-store'})
   const ids=await response.json()
   const emulator=location.hostname==='127.0.0.1' && ids.projectId==='demo-timecap'
@@ -36,8 +36,21 @@ async function firebase():Promise<Cloud> {
       throw Error('공유 저장소 설정을 불러오지 못했어요. 연결을 확인하고 잠시 후 다시 시도해 주세요.')
     }
   }
+  return {config,emulator}
+}
+
+// Load public settings and modules concurrently. No sign-in or writes during preloading.
+function loadResources() {
   const sdk=(part:string)=>import(/* @vite-ignore */ 'https://www.gstatic.com/firebasejs/13.5.1/firebase-'+part+'.js')
-  const [appSDK,authSDK,dbSDK]=await Promise.all(['app','auth','firestore'].map(sdk))
+  return Promise.all([loadConfig(),sdk('app'),sdk('auth'),sdk('firestore')] as const)
+}
+let resources:ReturnType<typeof loadResources>|undefined
+export function prepareCloud() {
+  return resources??=loadResources().catch(error=>{resources=undefined;throw error})
+}
+
+async function firebase():Promise<Cloud> {
+  const [{config,emulator},appSDK,authSDK,dbSDK]=await prepareCloud()
   const app=appSDK.getApps().length?appSDK.getApp():appSDK.initializeApp(config)
   const auth=authSDK.getAuth(app)
   const db=dbSDK.getFirestore(app)

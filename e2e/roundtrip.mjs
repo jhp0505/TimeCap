@@ -61,6 +61,48 @@ try {
     assert.equal(await p.locator('.grid-time').last().textContent(),'01:45')
     assert.equal(await p.locator('.grid-end').textContent(),'02:00')
   }
+  // Hold the preload open to verify progress without relying on network timing.
+  const boundary=await browser.newPage({viewport:{width:375,height:820},isMobile:true,hasTouch:true})
+  boundary.setDefaultTimeout(8000)
+  await boundary.clock.setFixedTime(new Date('2026-12-31T12:00:00+09:00'))
+  let release
+  const gate=new Promise(resolve=>{release=resolve})
+  let requests=0
+  await boundary.route('**/firebase.json',async route=>{
+    requests++
+    await gate
+    await route.fulfill({json:{projectId:'invalid!',appId:'test'}})
+  })
+  await boundary.goto(url)
+  const warm=boundary.waitForRequest('**/firebase.json')
+  await click(boundary,'오늘부터 7일')
+  await warm
+  assert.equal(await boundary.locator('.month strong').textContent(),'2027년 1월')
+  const chosen=boundary.locator('.days [aria-pressed=true]')
+  assert.equal(await chosen.count(),7)
+  assert.equal(await chosen.first().getAttribute('aria-label'),'2026-12-31')
+  assert.equal(await chosen.last().getAttribute('aria-label'),'2027-01-06')
+  await boundary.getByText('12/31 (목) – 1/6 (수)').waitFor()
+  await checkWidth(boundary)
+  await boundary.evaluate(()=>document.fonts.ready)
+  await boundary.screenshot({path:'snapshots/year.png',fullPage:true,animations:'disabled'})
+  await click(boundary,'초대 링크 만들기')
+  await boundary.getByText('초대 링크 만드는 중…').waitFor()
+  assert.ok(await boundary.locator('.primary[aria-busy=true]').isDisabled())
+  assert.ok(await boundary.getByLabel('시작 시간').isDisabled())
+  assert.equal(requests,1)
+  await boundary.screenshot({path:'snapshots/creating.png',fullPage:true,animations:'disabled'})
+  release()
+  await boundary.getByRole('alert').waitFor()
+  assert.equal(await chosen.count(),7)
+  assert.ok(await boundary.getByRole('button',{name:'초대 링크 만들기'}).isEnabled())
+  await click(boundary,'초대 링크 만들기')
+  await boundary.getByRole('alert').waitFor()
+  assert.equal(requests,2)
+  await boundary.close()
+
+  let configRequests=0
+  host.on('request',request=>{if(request.url().endsWith('/firebase.json'))configRequests++})
   await host.goto(url)
   const checkBrand=async page=>{
     const logo=page.getByRole('img',{name:'TimeCap',exact:true})
@@ -163,8 +205,12 @@ try {
   await host.setViewportSize({width:1280,height:650})
   await host.getByText('참석자 미리 등록').click()
   await host.getByLabel('참석자 별명').fill('한결, 지우')
+  assert.equal(configRequests,1)
+  const started=Date.now()
   await click(host,'초대 링크 만들기')
   const invite = await host.getByLabel('TimeCap 모임 초대 링크').inputValue()
+  console.log('Warm create to invite in emulator (ms)',Date.now()-started)
+  assert.equal(configRequests,1)
   await checkWidth(host)
   await guest.goto(url+'#week')
   await checkBrand(guest)

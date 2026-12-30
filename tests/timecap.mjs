@@ -1,10 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {example, empty, responseDays, rank, topThree, sampleWeek, fromWeeklyJson, fromWeek, perDay} from '../src/model.ts'
+import {monthDays, addDays, range, example, empty, responseDays, rank, topThree, sampleWeek, fromWeeklyJson, fromWeek, perDay} from '../src/model.ts'
 import {newRoom, invite, encodeMeeting, openReply, readInvite, seal, randomId} from '../src/links.ts'
 
 const poll = {title:'팀 미팅', dates:['2027-01-04'],start:36,end:40,duration:4,names:[]}
 const vote = (name, slots) => ({name,slots,id:randomId(),version:1})
+
+test('all seven preset dates appear together across months, leap days and years',()=>{
+  for (const start of ['2026-12-31','2027-07-31','2028-02-27','2027-04-26','2027-12-29']) {
+    const chosen=range(7).map(i=>addDays(start,i))
+    const days=monthDays(chosen.at(-1).slice(0,7),chosen)
+    assert.deepEqual(days.filter(day=>chosen.includes(day)),chosen)
+    assert.equal(days.length%7,0)
+    assert.ok(days.includes(chosen.at(-1).slice(0,7)+'-01'))
+  }
+  assert.equal(monthDays('2027-08',[])[0],'2027-08-01')
+  assert.equal(monthDays('2027-08',['2027-07-31','2027-08-01'])[0],'2027-07-25')
+})
 
 test('recommendations show the right people for the full time range',()=>{
   const [result]=rank(poll,[vote('가','1111'),vote('나','1122'),vote('다','1011'),vote('라','1111')])
