@@ -7,21 +7,16 @@ const url = server.resolvedUrls.local[0]
 let browser
 try {
   browser = await chromium.launch({channel:'chrome',headless:true})
-  if(process.env.GITHUB_HEAD_REF==='feat/shared-recommendation-grid'){
-    const test=await browser.newPage()
-    await test.goto(url)
-    const {projectId,appId}=await (await fetch(url+'firebase.json')).json()
-    for(const domain of ['firebaseapp.com','web.app']){
-      const uri='https://'+projectId+'.'+domain+'/__/firebase/init.json'
-      const r=await fetch(uri,{headers:{Origin:'https://jhp0505.github.io'}})
-      const data=await r.json().catch(()=>({}))
-      const cors=await test.evaluate(async uri=>{
-        try {const r=await fetch(uri);return r.ok && !!(await r.json()).apiKey}catch{return false}
-      },uri)
-      console.log('CONFIG',domain,r.status, r.headers.get('access-control-allow-origin'),data.appId===appId,data.projectId===projectId,!!data.apiKey,cors)
-    }
-    await test.close()
-  }
+  const configPage=await browser.newPage()
+  const ids=await (await fetch(url+'firebase.json')).json()
+  assert.ok(ids.projectId&&ids.appId&&!ids.apiKey)
+  const configUrl='https://'+ids.projectId+'-config.web.app/timecap.json'
+  await configPage.route(configUrl,route=>route.fulfill({
+    headers:{'Access-Control-Allow-Origin':'*'},json:{...ids,appId:'wrong',apiKey:'demo'}
+  }))
+  await configPage.goto(url+'#join/abcdefghijklmnop')
+  await configPage.getByText(/공유 저장소 설정을 불러오지 못했어요/).waitFor({timeout:8000})
+  await configPage.close()
   const host = await browser.newPage({viewport:{width:1280,height:650}})
   const guest = await browser.newPage({viewport:{width:375,height:820},isMobile:true,hasTouch:true})
   const other = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})

@@ -20,10 +20,21 @@ export async function seatId(id:string,name:string) {
 
 async function firebase():Promise<Cloud> {
   const response=await fetch('./firebase.json',{cache:'no-store'})
-  const config=await response.json()
-  const emulator=location.hostname==='127.0.0.1' && config.projectId==='demo-timecap'
-  if (!config.apiKey || !config.projectId || !config.appId) {
-    throw new Error('공유 저장소 연결을 준비하고 있어요. 지금은 추천 결과 미리보기와 내 시간표를 사용할 수 있어요.')
+  const ids=await response.json()
+  const emulator=location.hostname==='127.0.0.1' && ids.projectId==='demo-timecap'
+  let config=ids
+  if(!emulator){
+    if(!/^[a-z0-9-]{6,30}$/.test(ids.projectId))throw Error('프로젝트 설정을 확인해 주세요.')
+    try {
+      const url='https://'+ids.projectId+'-config.web.app/timecap.json'
+      const remote=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error'})
+      if(!remote.ok)throw Error()
+      const data=await remote.json()
+      if(data.projectId!==ids.projectId||data.appId!==ids.appId||!data.apiKey)throw Error()
+      config={projectId:ids.projectId,appId:ids.appId,apiKey:data.apiKey}
+    } catch {
+      throw Error('공유 저장소 설정을 불러오지 못했어요. 연결을 확인하고 잠시 후 다시 시도해 주세요.')
+    }
   }
   const sdk=(part:string)=>import(/* @vite-ignore */ 'https://www.gstatic.com/firebasejs/13.5.1/firebase-'+part+'.js')
   const [appSDK,authSDK,dbSDK]=await Promise.all(['app','auth','firestore'].map(sdk))

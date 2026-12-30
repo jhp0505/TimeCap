@@ -13,6 +13,7 @@ function Timeline({meeting,items,active,choose}:{
 }) {
   const viewport=React.useRef<HTMLDivElement>(null)
   const {dates,start,end}=meeting
+  const scale=items.some(item=>item.end-item.start===1)?21:14
   const days=dates.map(day=>{
     const lanes:number[]=[]
     const blocks=items.map((item,i)=>({item,i})).filter(b=>b.item.day===day)
@@ -32,22 +33,22 @@ function Timeline({meeting,items,active,choose}:{
     const parent=box.getBoundingClientRect(),rect=block.getBoundingClientRect()
     box.scrollLeft+=rect.left-parent.left-(box.clientWidth-rect.width+48)/2
     box.scrollTop+=rect.top-parent.top-Math.max(38,(box.clientHeight-rect.height+34)/2)
-  },[selected.day,selected.start,selected.end,items.length,active])
-  const labels=range(end-start+1).filter(n=>n===0||n===end-start||(n%4===0&&end-start-n>=2))
+  },[selected.day,selected.start,selected.end,items.length,active,scale])
+  const labels=range(end-start+1).filter(n=>n===0||n===end-start||((n+start)%4===0&&n>=2&&end-start-n>=2))
   return <section className="timeline" aria-label="추천 시간표">
     <div className="row between wrap chart-summary" aria-live="polite">
       <strong>{active+1} · {timeOf(selected)}</strong><span>{lengthText(selected.end-selected.start)}</span>
     </div>
     <div className="chart-scroll" ref={viewport}>
-      <div className="chart" style={{gridTemplateColumns:'48px '+days.map(d=>'minmax('+Math.max(86,d.count*42)+'px,1fr)').join(' '),gridTemplateRows:'34px '+((end-start)*19)+'px 13px'}}>
+      <div className="chart" style={{gridTemplateColumns:'48px '+days.map(d=>'minmax('+Math.max(86,d.count*42)+'px,1fr)').join(' '),gridTemplateRows:'34px '+((end-start)*scale)+'px 13px'}}>
         <span className="chart-head">시간</span>
         {days.map(d=><span className="chart-head" key={d.day}>{dateText(d.day)}</span>)}
-        <div className="chart-scale">{labels.map(n=><span key={n} style={{top:n*19}}>{clock(start+n)}</span>)}</div>
+        <div className="chart-scale">{labels.map(n=><span key={n} style={{top:n*scale}}>{clock(start+n)}</span>)}</div>
         {days.map(({day,blocks,count})=><div className="chart-day" key={day}>
-          {labels.map(n=><i aria-hidden key={n} style={{top:n*19}}/>)}
+          {labels.map(n=><i aria-hidden key={n} style={{top:n*scale}}/>)}
           {blocks.map(({item,i,lane})=><button key={keyOf(item)}
             aria-label={(i+1)+'번 추천 '+timeOf(item)+' 상세 보기'} aria-pressed={i===active}
-            style={{top:(item.start-start)*19,height:(item.end-item.start)*19,
+            style={{top:(item.start-start)*scale,height:(item.end-item.start)*scale,
               width:100/count+'%',left:100*lane/count+'%'}}
             onClick={()=>choose(i)}>{i+1}</button>)}
         </div>)}

@@ -1,4 +1,4 @@
-// Run locally or in Google Cloud Shell. Only the three public Web SDK values are printed at the end.
+// Run locally or in Google Cloud Shell. Do not print the API key.
 import {spawnSync} from 'node:child_process'
 import {randomBytes} from 'node:crypto'
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
@@ -23,7 +23,7 @@ function publicSettings(data) {
   const {projectId,appId,apiKey}=data.sdkConfig??data
   if(![projectId,appId,apiKey].every(v=>typeof v==='string'&&v.length))
     throw new Error('웹 앱 설정을 가져오지 못했습니다.')
-  return {projectId,appId,apiKey}
+  return {projectId,appId}
 }
 async function run() {
   const previous=existsSync(stateFile)
@@ -57,12 +57,12 @@ async function run() {
   project(['deploy','--only','firestore:rules'])
   const config=publicSettings(project(['apps:sdkconfig','WEB'],true))
   assert.equal(config.projectId,id)
-  console.log('TimeCap 공개 웹 설정 세 항목만 복사하세요. 로그인 코드와 토큰은 공유하지 마세요.')
+  console.log('두 식별자만 public/firebase.json에 저장하세요. 키와 토큰을 공유하지 마세요.')
   console.log(JSON.stringify(config))
 }
 if(process.argv[2]==='--check'){
   const example={projectId:'p',apiKey:'a',appId:'i'}
-  assert.deepEqual(publicSettings({sdkConfig:{...example,extra:'omit'}}),example)
+  assert.deepEqual(publicSettings({sdkConfig:{...example,extra:'omit'}}),{projectId:'p',appId:'i'})
   assert.throws(()=>publicSettings({apiKey:'missing-fields'}))
   console.log('Public config allowlist verified')
 }else run().catch(error=>{console.error(error.message);process.exitCode=1})

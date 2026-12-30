@@ -36,11 +36,13 @@
 
 ## 공유 저장소 설정
 
-배포용 웹 앱 설정은 `public/firebase.json`입니다. 빈 설정에서는 시간표 편집과 추천 예시만 동작합니다. 프로젝트 연결 전에는 모임을 저장했다고 표시하지 않습니다.
+저장소와 GitHub Pages에는 `public/firebase.json`의 프로젝트 및 앱 ID만 넣습니다. 인증에 쓰는 브라우저 키는 Firebase Hosting의 별도 설정 사이트에서 실행 시 받습니다. 방문자는 이 키를 볼 수 있습니다. API와 웹사이트 제한, 익명 인증과 Firestore 규칙을 함께 사용합니다. 같은 GitHub Pages 출처에서 실행되는 다른 앱도 이 키와 로컬 저장소에 접근할 수 있습니다.
 
 새 전용 프로젝트를 사용할 때 [Google Cloud Shell](https://shell.cloud.google.com/cloudshell/editor?cloudshell_git_repo=https://github.com/jhp0505/TimeCap.git&cloudshell_workspace=.&show=terminal)에서 `node setup.mjs`를 실행합니다. 로그인과 생성 확인은 본인 터미널에서 진행합니다. 서울 리전에 기본 데이터베이스를 구성하고 익명 인증과 접근 규칙을 배포합니다. 기존 프로젝트에 덮어쓰지 않도록 무작위 이름으로 새 프로젝트를 만듭니다.
 
-마지막 줄의 공개 설정 세 항목만 `public/firebase.json`에 저장하고 Pages에 배포합니다. 관리자 키, 인증 코드, 계정 토큰을 저장소에 넣지 마세요. 운영 전 서로 다른 기기에서 제출과 수정, 타인 응답 덮어쓰기 방지를 확인하세요.
+마지막 줄의 두 식별자만 `public/firebase.json`에 저장하세요. 이미 만든 프로젝트라면 `setup.mjs`를 다시 실행할 필요가 없습니다. 해당 프로젝트의 관리자 계정으로 gcloud와 Firebase CLI에 로그인한 Cloud Shell에서 `node connect.mjs`를 실행하세요.
+
+이 명령은 TimeCap 전용 프로젝트에서 API Keys API를 활성화하고, 해당 웹 키의 기존 제한을 교체합니다. 허용 대상은 `https://jhp0505.github.io/*`와 인증용 Identity Toolkit, Token Service, Cloud Firestore API입니다. 다른 서비스에서 공유하는 키에는 실행하지 마세요. 프로젝트 ID 뒤에 `-config`를 붙인 별도 Firebase Hosting 사이트에 브라우저 설정을 올립니다. 키를 교체할 때도 같은 명령으로 설정을 갱신합니다. 다른 도메인에 배포할 경우 출처 제한도 함께 바꾸세요. 관리자 키, 인증 코드, 계정 토큰은 저장소에 넣지 마세요.
 
 ## 개발
 
