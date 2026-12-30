@@ -58,3 +58,10 @@ npm run test:browser
 
 - `main`에 소스가 있고 `gh-pages` 루트에 별도 정적 배포본이 있습니다.
 - [Actions](https://github.com/jhp0505/TimeCap/actions)에서 PR의 빌드와 테스트를 실행합니다. `main`에서는 검증된 Vite 출력물을 GitHub Pages에 배포합니다.
+
+## 브랜치 보호
+
+관리자 계정으로 GitHub CLI에 로그인한 환경에서 `node .github/apply-rules.mjs`를 실행합니다. 저장소는 `jhp0505/TimeCap`으로 고정됩니다. 같은 이름의 규칙은 덮어쓰지 않습니다. GitHub CLI를 쓰지 않는다면 [저장소 규칙 설정](https://github.com/jhp0505/TimeCap/settings/rules)에서 **New ruleset → Import a ruleset**을 선택하고 아래 두 JSON을 각각 가져와 활성화할 수 있습니다. 파일을 커밋하는 것만으로 보호가 적용되지는 않습니다.
+
+- [main.json](.github/rulesets/main.json) — PR, 최신 브랜치 기준 GitHub Actions의 verify 검사 통과 및 모든 리뷰 대화 해결을 요구합니다. 단독 개발도 가능하도록 필수 승인 수는 0으로 두었습니다. 삭제·강제 푸시를 막습니다.
+- [gh-pages.json](.github/rulesets/gh-pages.json) — 자동 배포용 일반 푸시는 허용하고 삭제·강제 푸시는 막습니다.
