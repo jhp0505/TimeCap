@@ -365,6 +365,8 @@ try {
   const target=await zoom.boundingBox()
   assert.ok(target.width>=88 && target.height>=44)
   await zoom.tap()
+  // Touch dispatch can finish before the resulting click updates the grid.
+  await guest.getByRole('button',{name:'한눈에 보기',exact:true,pressed:true}).waitFor()
   assert.equal((await firstSlot.boundingBox()).height,20)
   await firstSlot.tap()
   assert.equal(await firstSlot.getAttribute('data-state'),'1')
