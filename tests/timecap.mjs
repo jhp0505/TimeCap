@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {selectDateRange, monthDays, addDays, range, example, empty, responseDays, rank, topThree, sampleWeek, fromWeeklyJson, fromWeek, perDay} from '../src/model.ts'
+import {selectDateRange, monthDays, addDays, range, example, empty, responseDays, rank, topThree, sampleWeek, combineWeeks, fromWeeklyJson, fromWeek, perDay} from '../src/model.ts'
 import {newRoom, invite, encodeMeeting, openReply, readInvite, seal, randomId} from '../src/links.ts'
 
 const poll = {title:'팀 미팅', dates:['2027-01-04'],start:36,end:40,duration:4,names:[]}
@@ -212,4 +212,24 @@ test('equal counts with different names are not combined, and short overlaps rem
   assert.deepEqual(items.map(c=>[c.start,c.end,c.missed]),[[37,38,[]],[37,40,['가']],[36,38,['나']]])
   const flexible=rank({...poll,duration:0},[vote('가','1111'),vote('나','2111')])
   assert.deepEqual(flexible.map(c=>[c.start,c.end,c.available,c.cost]),[[37,40,2,0],[36,40,1,15]])
+})
+
+test('SNUTT v2 and web timetable data preserve the same weekly slots as v1',()=>{
+  const times=[{day:6,startMinute:555,endMinute:610},{day:0,startMinute:540,endMinute:600}]
+  const v1=fromWeeklyJson({lecture_list:[{class_time_json:times}]})
+  const v2=fromWeeklyJson({lectures:[{classPlaceAndTimes:[]},{classPlaceAndTimes:times}]})
+  const web=fromWeeklyJson({lectures:[{classTimes:times}]})
+  assert.equal(v2,v1)
+  assert.equal(web,v1)
+  assert.equal(v2.slice(6*perDay+36,6*perDay+42),'011110')
+  assert.throws(()=>fromWeeklyJson({lectures:[{classPlaceAndTimes:[{day:7,startMinute:0,endMinute:60}]}]}))
+})
+
+test('adding a timetable keeps personal blocks and counts overlaps once',()=>{
+  const original=fromWeeklyJson([{classTimes:[{day:0,startMinute:540,endMinute:600}]}])
+  const imported=fromWeeklyJson([{classTimes:[{day:0,startMinute:570,endMinute:660}]}])
+  const combined=combineWeeks(original,imported)
+  assert.equal(combined.slice(35,45),'0111111110')
+  assert.equal(combineWeeks(combined,imported),combined)
+  assert.equal(original.slice(36,44),'11110000')
 })
