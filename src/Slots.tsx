@@ -279,7 +279,7 @@ export function Schedule() {
       </div>
       {error&&<p role="alert">{error}</p>}
     </section>
-    {show&&<ImportWeek close={()=>setShow(false)} apply={replace}/>}
+    {show&&<ImportWeek current={week} close={()=>setShow(false)} apply={replace}/>}
   </>
 }
 

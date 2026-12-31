@@ -174,12 +174,12 @@ export function topThree(items: Candidate[]) {
 }
 
 export function fromWeeklyJson(raw: unknown) {
-  const data = raw as {lecture_list?: unknown, lectureList?: unknown}
-  const courses = Array.isArray(raw) ? raw : data?.lecture_list ?? data?.lectureList
+  const data = raw as {lecture_list?: unknown, lectureList?: unknown, lectures?: unknown}
+  const courses = Array.isArray(raw) ? raw : data?.lecture_list ?? data?.lectureList ?? data?.lectures
   if (!Array.isArray(courses)) throw new Error('고정 시간표 JSON 형식을 확인해 주세요.')
   const week = emptyWeek().split('')
   for (const course of courses) {
-    const times = course?.class_time_json ?? course?.classTimeJson ?? course?.classTimes
+    const times = course?.class_time_json ?? course?.classTimeJson ?? course?.classTimes ?? course?.classPlaceAndTimes
     if (!Array.isArray(times)) continue
     for (const time of times) {
       const {day, startMinute, endMinute} = time ?? {}
@@ -192,6 +192,10 @@ export function fromWeeklyJson(raw: unknown) {
   }
   if (!week.includes('1')) throw new Error('시간이 지정된 일정을 찾지 못했어요.')
   return week.join('')
+}
+
+export function combineWeeks(current: string, imported: string) {
+  return current.split('').map((slot, i) => slot === '1' ? '1' : imported[i]).join('')
 }
 
 export function sampleWeek(pixels: Uint8ClampedArray, width: number, days: number, first: number, last: number) {

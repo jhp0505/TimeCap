@@ -52,7 +52,16 @@ try {
       c.fillRect(318,367,124,178)
       return canvas.toDataURL().split(',')[1]
     })
-    await page.locator('input[type=file]').setInputFiles({name:'week.png',mimeType:'image/png',buffer:Buffer.from(file,'base64')})
+    if(mobile){
+      await page.locator('input[type=file]').setInputFiles({name:'week.png',mimeType:'image/png',buffer:Buffer.from(file,'base64')})
+    }else{
+      await page.evaluate(encoded=>{
+        const data=new DataTransfer()
+        const pixels=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))
+        data.items.add(new File([pixels],'snutt.png',{type:'image/png'}))
+        document.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data}))
+      },file)
+    }
     const img=page.locator('.crop-image img')
     await page.waitForFunction(()=>document.querySelector('.crop-image img')?.clientHeight>300)
     const fit=await img.boundingBox()
@@ -241,6 +250,15 @@ try {
   await checkHeight(host,'week')
   await click(host,'고정 시간표 가져오기')
   await checkCrop(host,false)
+  await click(host,'고정 시간표 가져오기')
+  await host.locator('input[type=file]').setInputFiles({
+    name:'timetable.json',mimeType:'application/json',
+    buffer:Buffer.from(JSON.stringify({lectures:[{classPlaceAndTimes:[{day:1,startMinute:540,endMinute:600}]}]}))
+  })
+  await click(host,'기존 일정에 추가')
+  assert.equal(await host.locator('.slot[data-state="1"]').count(),8)
+  await click(host,'되돌리기')
+  assert.equal(await host.locator('.slot[data-state="1"]').count(),4)
   await host.getByText('월요일 09:00–10:00').waitFor()
   for(let toggle=0;toggle<3;toggle++){
     await click(host,'한눈에 보기')
@@ -328,7 +346,7 @@ try {
     name:'class.json',mimeType:'application/json',
     buffer:Buffer.from(JSON.stringify([{class_time_json:[{day:0,startMinute:540,endMinute:600}]}]))
   })
-  await click(guest,'편집 화면에 적용')
+  await click(guest,'시간표 교체')
   await click(guest,'시간표 저장')
   await guest.goto(invite)
   await click(guest,'한결')
